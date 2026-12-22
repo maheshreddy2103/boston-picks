@@ -19,6 +19,7 @@ import {
 import { Link, Route, Routes, useLocation } from "react-router-dom";
 import { pages, productLinks, portfolioItems, insightItems, industryItems, type SitePage } from "./data";
 import { staffDepartments } from "./portalRoles";
+import { CustomerAdminPanel, CustomerPortalPage } from "./CustomerPortal";
 
 const imageOptions = {
   hero: "https://images.unsplash.com/photo-1497366754035-f200968a6e72?auto=format&fit=crop&w=2200&q=90",
@@ -1261,13 +1262,14 @@ function BusinessDashboardPage() {
 
   return (
     <main className="business-admin-shell">
-      <aside className="business-sidebar"><Logo /><span className="business-sidebar-label">BUSINESS CONTROL</span>{[["overview","Overview"],["leads","Lead management"],["analytics","Business analytics"],["content","Content management"],["people","Staff & roles"],["projects","Projects"]].map(([id,label]) => <button key={id} className={active===id?"active":""} onClick={() => setActive(id)}>{label}</button>)}<button className="business-signout" onClick={async () => {await fetch("/api/auth/logout", {method:"POST",credentials:"same-origin"});setAuthorization("");setLeads([]);setUsername("");setActive("overview");}}>Sign out</button></aside>
+      <aside className="business-sidebar"><Logo /><span className="business-sidebar-label">BUSINESS CONTROL</span>{[["overview","Overview"],["leads","Lead management"],["analytics","Business analytics"],["content","Content management"],["people","Staff & roles"],["customers","Customer accounts"],["projects","Projects"]].map(([id,label]) => <button key={id} className={active===id?"active":""} onClick={() => setActive(id)}>{label}</button>)}<button className="business-signout" onClick={async () => {await fetch("/api/auth/logout", {method:"POST",credentials:"same-origin"});setAuthorization("");setLeads([]);setUsername("");setActive("overview");}}>Sign out</button></aside>
       <section className="business-admin-main">
-        <div className="business-admin-top"><div><Eyebrow>Boston Picks · Administration</Eyebrow><h1>{active === "overview" ? "Business overview" : active === "leads" ? "Lead management" : active === "analytics" ? "Business analytics" : active === "content" ? "Content management" : active === "people" ? "People & permissions" : "Project operations"}</h1><p>Live website enquiry data · latest 100 records</p></div><span className="business-live-label">Connected to enquiry API</span></div>
+        <div className="business-admin-top"><div><Eyebrow>Boston Picks · Administration</Eyebrow><h1>{active === "overview" ? "Business overview" : active === "leads" ? "Lead management" : active === "analytics" ? "Business analytics" : active === "content" ? "Content management" : active === "people" ? "People & permissions" : active === "customers" ? "Customer accounts" : "Project operations"}</h1><p>Live website enquiry data · latest 100 records</p></div><span className="business-live-label">Connected to enquiry API</span></div>
         {active === "overview" || active === "analytics" ? <><div className="business-kpi-grid">{[["Total leads",counts.total],["New enquiries",counts.new],["In progress",counts.active],["Closed",counts.closed]].map(([label,value])=><article className="business-kpi" key={label}><span>{label}</span><strong>{value}</strong><small>From website enquiries</small></article>)}</div><div className="business-panel"><h2>Enquiries by service</h2>{solutions.length ? solutions.map((item)=><div className="business-bar-row" key={item.solution}><span>{item.solution}</span><div><i style={{width:`${Math.max(4,item.count/Math.max(1,counts.total)*100)}%`}} /></div><b>{item.count}</b></div>) : <p>No enquiry data yet. New contact-form submissions will appear here.</p>}</div><div className="business-panel"><h2>Recent activity</h2>{leads.slice(0,6).map((lead)=><div className="business-activity" key={lead.id}><div><strong>{lead.name}</strong><span>{lead.organisation} · {lead.solution}</span></div><small>{lead.status}</small></div>)}{!leads.length && <p>There are no enquiries to report yet.</p>}</div></> : null}
         {active === "leads" ? <div className="business-panel"><div className="business-panel-heading"><h2>Website enquiries</h2><span>{counts.total} loaded</span></div>{leads.map((lead)=><article className="business-lead-row" key={lead.id}><div><small>{lead.category} · {lead.solution}</small><h3>{lead.name} — {lead.organisation}</h3><p>{lead.email} · {lead.phone}</p><p>{lead.message}</p></div><span className={`lead-pill lead-${lead.status}`}>{lead.status}</span></article>)}{!leads.length && <p>No leads received yet.</p>}</div> : null}
         {active === "content" ? <div className="business-panel"><h2>Website content studio</h2><p>Content management is planned for editable pages, service descriptions, portfolio entries, blog posts, FAQs, SEO metadata and publishing approvals.</p><div className="business-feature-list"><span><FileText size={18}/> Page and landing-page editor</span><span><FileText size={18}/> Blog and insights publishing</span><span><FileText size={18}/> Portfolio and case-study library</span><span><FileText size={18}/> Media library and SEO fields</span><span><FileText size={18}/> Draft, review and publish workflow</span></div><p className="business-module-state">Not connected yet — this section is a planned module, not a live CMS. No content is being falsely shown as saved or published.</p></div> : null}
         {active === "people" ? <StaffManagementPanel /> : null}
+        {active === "customers" ? <CustomerAdminPanel /> : null}
         {active === "projects" ? <div className="business-panel"><h2>Project delivery workspace</h2><p>Project records, milestones, task assignments, client visibility and delivery reporting are the next implementation milestone.</p><p className="business-module-state">Project workflows are not live yet.</p></div> : null}
         <div className="business-admin-footer"><span><LayoutDashboard size={15}/> Admin preview</span><span>Showing up to 100 enquiries</span></div>
       </section>
@@ -1336,7 +1338,8 @@ function RoutedPage() {
   if (location.pathname === "/") return <Home />;
   if (location.pathname === "/admin/leads") return <LeadsAdminPage />;
   if (location.pathname === "/admin") return <BusinessDashboardPage />;
-  if (location.pathname === "/portal" || location.pathname === "/client/login") return <PortalAccessPage />;
+  if (location.pathname === "/portal") return <PortalAccessPage />;
+  if (location.pathname === "/client/login" || location.pathname === "/client/activate") return <CustomerPortalPage />;
   if (location.pathname === "/staff/login" || location.pathname === "/staff/activate") return <StaffPortalPage />;
   if (location.pathname === "/contact") return <ContactPage />;
   if (location.pathname === "/products") return <ProductIndex />;
