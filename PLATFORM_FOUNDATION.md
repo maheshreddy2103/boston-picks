@@ -8,7 +8,9 @@
 - Sign-in creates a random opaque session token; only its SHA-256 hash is stored.
 - Session cookies are HttpOnly, SameSite=Strict, and Secure in production.
 - Admin lead endpoints require a valid, unexpired session. Basic Authentication has been removed.
-- Staff and client accounts, department permissions, project workflows, and CMS publishing are not yet implemented.
+- Staff directory records, invitation-only staff account activation, staff sign-in, hashed sessions, and role-based workspace module filtering are implemented in the preview branch.
+- Client accounts, client invitations, project workflows, and CMS publishing are not yet implemented.
+- Staff invitation delivery requires SMTP settings and PUBLIC_APP_URL in the deployment environment.
 
 ## Required preview environment variables
 
@@ -23,8 +25,8 @@ Before production, provision managed PostgreSQL and migrate leads, accounts, ses
 ## Next implementation milestones
 
 1. Persistent PostgreSQL adapter and migration.
-2. Super Admin account management and role/permission enforcement.
-3. Staff and client invitations with separate portal access.
+2. Staff permission enforcement on each operational API and a full staff dashboard.
+3. Client invitations, account activation and organisation-scoped access.
 4. CRM ownership, follow-ups, pipeline and reporting.
 5. Project/task/milestone and client collaboration modules.
 6. CMS with draft/review/publish controls and media storage.
