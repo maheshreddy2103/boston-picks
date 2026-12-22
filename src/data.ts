@@ -372,6 +372,14 @@ export const insightItems: ShowcaseItem[] = [
   },
 ];
 
+export const industryItems: ShowcaseItem[] = [
+  { path: "/industries/public-sector", title: "Government & public sector", category: "Public sector", summary: "Digital services and information experiences for public bodies, municipalities and institutions.", image: office, imageAlt: "Illustrative public sector office environment", status: "CAPABILITY OVERVIEW" },
+  { path: "/industries/enterprise", title: "Enterprise & manufacturing", category: "Enterprise", summary: "Software, workflow and digital communication ideas for enterprise and industrial organisations.", image: technology, imageAlt: "Illustrative industrial technology", status: "CAPABILITY OVERVIEW" },
+  { path: "/industries/education", title: "Education & research", category: "Education", summary: "Digital platforms and communication experiences for learning and research organisations.", image: team, imageAlt: "Illustrative collaborative learning environment", status: "CAPABILITY OVERVIEW" },
+  { path: "/industries/healthcare", title: "Healthcare", category: "Healthcare", summary: "Accessible information, digital workflows and responsible technology concepts for healthcare organisations.", image: digital, imageAlt: "Illustrative digital planning workspace", status: "CAPABILITY OVERVIEW" },
+  { path: "/industries/retail", title: "Retail & e-commerce", category: "Retail", summary: "Customer-facing digital experiences, e-commerce journeys and marketing systems for retail businesses.", image: office, imageAlt: "Illustrative customer-focused workspace", status: "CAPABILITY OVERVIEW" },
+];
+
 const showcasePages: SitePage[] = [
   ...portfolioItems.map((item) => ({
     path: item.path,
@@ -391,6 +399,24 @@ const showcasePages: SitePage[] = [
     ],
     applications: ["Discovery", "Planning", "Design", "Implementation", "Review"],
     note: "DEMONSTRATION CONTENT — this is a replaceable sample, not a claim of completed client work. Update or remove it before presenting the website as a verified portfolio.",
+  })),
+  ...industryItems.map((item) => ({
+    path: item.path,
+    navLabel: item.title,
+    title: `${item.title} | Boston Picks`,
+    description: item.summary,
+    eyebrow: `Industry capability · ${item.category}`,
+    headline: item.title,
+    intro: item.summary,
+    image: item.image,
+    imageAlt: item.imageAlt,
+    features: [
+      { title: "Understand the context", description: "Map the audience, operational requirements, accessibility needs and relevant constraints." },
+      { title: "Select the right capability", description: "Explore suitable software, digital communication, creative or automation options based on the actual brief." },
+      { title: "Plan responsible delivery", description: "Confirm scope, data handling, security, approvals and support requirements before implementation." },
+    ],
+    applications: ["Digital platforms", "Web and software", "Content and communication", "Workflow improvement"],
+    note: "Capability overview only. This page does not claim a specific client engagement, sector accreditation or completed deployment.",
   })),
   ...insightItems.map((item) => ({
     path: item.path,
