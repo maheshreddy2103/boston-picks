@@ -1,3 +1,4 @@
+const API_BASE = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/$/, "");
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import {
   ArrowDownRight,
@@ -183,7 +184,7 @@ function Header() {
         </nav>
         <div className="header-account-actions">
           <Link className="header-login-link" to="/staff/login">Staff login</Link>
-          <Link className="button button-outline header-login-button" to="/client/login">Customer login</Link>
+          <Link className="button button-outline header-login-button" to="https://maheshreddy2103.github.io/Boston-customer/">Customer login</Link>
           <Link className="button button-dark header-cta" to="/contact">Contact us <ArrowUpRight size={16} /></Link>
         </div>
         <button
@@ -216,9 +217,9 @@ function Header() {
           <Link to="/careers">Careers</Link>
           <Link to="/portal">Staff & client portals</Link>
           <Link to="/staff/login">Staff login</Link>
-          <Link to="/client/login">Customer login</Link>
+          <Link to="https://maheshreddy2103.github.io/Boston-customer/">Customer login</Link>
           <Link className="mobile-sub-link" to="/staff/login">Staff login</Link>
-          <Link className="mobile-sub-link" to="/client/login">Customer login</Link>
+          <Link className="mobile-sub-link" to="https://maheshreddy2103.github.io/Boston-customer/">Customer login</Link>
           <Link className="mobile-contact" to="/contact">Contact our team <ArrowRight size={17} /></Link>
         </nav>
       )}
@@ -880,7 +881,7 @@ function EnquiryForm() {
     setStatus(null);
     setSending(true);
     try {
-      const response = await fetch("/api/contact", {
+      const response = await fetch(API_BASE + "/api/contact", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(form),
@@ -983,7 +984,7 @@ function LeadsAdminPage() {
     setLoading(true);
     setError("");
     try {
-      const response = await fetch(`/api/admin/leads?limit=50&offset=${offset}`, { credentials: "same-origin" });
+      const response = await fetch(`${API_BASE}/api/admin/leads?limit=50&offset=${offset}`, { credentials: "include" });
       const payload = await readApiJson<{ message?: string; leads?: Lead[]; total?: number; retentionDays?: number }>(response);
       if (!response.ok) throw new Error(payload.message || "Unable to load enquiries.");
       const nextLeads = payload.leads || [];
@@ -1003,7 +1004,7 @@ function LeadsAdminPage() {
     event.preventDefault();
     setLoading(true); setError("");
     try {
-      const response = await fetch("/api/auth/login", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ username, password }) });
+      const response = await fetch(API_BASE + "/api/auth/login", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ username, password }) });
       const payload = await readApiJson<{ message?: string }>(response);
       if (!response.ok) throw new Error(payload.message || "Sign-in failed.");
       await fetchLeads();
@@ -1014,9 +1015,9 @@ function LeadsAdminPage() {
   async function updateStatus(lead: Lead, status: Lead["status"]) {
     setError("");
     try {
-      const response = await fetch(`/api/admin/leads/${lead.id}`, {
+      const response = await fetch(`${API_BASE}/api/admin/leads/${lead.id}`, {
         method: "PATCH",
-        credentials: "same-origin", headers: { "Content-Type": "application/json" },
+        credentials: "include", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status }),
       });
       const payload = await readApiJson<{ message?: string }>(response);
@@ -1052,7 +1053,7 @@ function LeadsAdminPage() {
       <div className="admin-dashboard">
         <header className="admin-topbar">
           <div><Logo /><span className="admin-label">ENQUIRY DASHBOARD</span></div>
-          <button type="button" className="button button-outline" onClick={async () => { await fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" }); setAuthorization(""); setLeads([]); setUsername(""); }}>Sign out</button>
+          <button type="button" className="button button-outline" onClick={async () => { await fetch(API_BASE + "/api/auth/logout", { method: "POST", credentials: "include" }); setAuthorization(""); setLeads([]); setUsername(""); }}>Sign out</button>
         </header>
         <section className="admin-heading">
           <div><Eyebrow>Business enquiries</Eyebrow><h1>Project leads</h1><p>Review and update submissions from your website contact form.</p></div>
@@ -1111,12 +1112,12 @@ function StaffPortalPage() {
     try {
       if(activating) {
         if(password!==confirm) throw new Error("The passwords do not match.");
-        const response=await fetch("/api/staff/auth/activate",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({token,password})});
+        const response=await fetch(API_BASE + "/api/staff/auth/activate",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({token,password})});
         const payload=await readApiJson<{message?:string}>(response);
         if(!response.ok) throw new Error(payload.message||"Account activation failed.");
         setNotice(payload.message||"Account activated.");setPassword("");setConfirm("");
       } else {
-        const response=await fetch("/api/staff/auth/login",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({email,password})});
+        const response=await fetch(API_BASE + "/api/staff/auth/login",{method:"POST",credentials:"include",headers:{"Content-Type":"application/json"},body:JSON.stringify({email,password})});
         const payload=await readApiJson<{message?:string;staff?:typeof staff}>(response);
         if(!response.ok||!payload.staff) throw new Error(payload.message||"Staff sign-in failed.");
         setStaff(payload.staff);setPassword("");
@@ -1125,7 +1126,7 @@ function StaffPortalPage() {
     finally {setLoading(false);}
   }
   async function signOut() {
-    await fetch("/api/staff/auth/logout",{method:"POST",credentials:"same-origin"});
+    await fetch(API_BASE + "/api/staff/auth/logout",{method:"POST",credentials:"include"});
     setStaff(null);setEmail("");setNotice("You have signed out.");
   }
   if(staff) return <StaffWorkspace staff={staff} onSignOut={()=>void signOut()} />;
@@ -1152,7 +1153,7 @@ function PortalAccessPage() {
         <div className="portal-access-heading"><Eyebrow>Secure workspace</Eyebrow><h1>One company. Connected teams.</h1><p>Choose the workspace that matches your role. Access is restricted to accounts provisioned by the organisation.</p></div>
         <div className="portal-choice-grid">
           <article className="portal-choice"><span className="portal-choice-icon"><Users size={25} /></span><small>FOR EMPLOYEES & DELIVERY TEAMS</small><h2>Staff workspace</h2><p>Department work queues, assigned projects, tasks, timesheets, leave and team coordination.</p><Link className="button button-dark" to="/staff/login">Staff sign in <ArrowRight size={15}/></Link><span className="portal-coming">Invitation-only access</span></article>
-          <article className="portal-choice"><span className="portal-choice-icon"><BriefcaseBusiness size={25} /></span><small>FOR CUSTOMERS & PARTNERS</small><h2>Client workspace</h2><p>Project milestones, requirements, approvals, shared files and communication with the delivery team.</p><Link className="button button-dark" to="/client/login">Customer sign in <ArrowRight size={15}/></Link><span className="portal-coming">Invitation-only access</span></article>
+          <article className="portal-choice"><span className="portal-choice-icon"><BriefcaseBusiness size={25} /></span><small>FOR CUSTOMERS & PARTNERS</small><h2>Client workspace</h2><p>Project milestones, requirements, approvals, shared files and communication with the delivery team.</p><Link className="button button-dark" to="https://maheshreddy2103.github.io/Boston-customer/">Customer sign in <ArrowRight size={15}/></Link><span className="portal-coming">Invitation-only access</span></article>
         </div>
         <p className="portal-security-note">Access is invitation-only. Staff and customers receive account activation links from the Boston Picks team; public self-registration is disabled.</p>
       </main>
@@ -1175,7 +1176,7 @@ function StaffManagementPanel() {
   async function loadMembers() {
     setLoading(true);setError("");
     try {
-      const response=await fetch("/api/admin/staff",{credentials:"same-origin"});
+      const response=await fetch(API_BASE + "/api/admin/staff",{credentials:"include"});
       const payload=await readApiJson<{message?:string;staff?:StaffMember[]}>(response);
       if(!response.ok) throw new Error(payload.message||"Unable to load staff directory.");
       setMembers(payload.staff||[]);
@@ -1186,7 +1187,7 @@ function StaffManagementPanel() {
   async function addMember(event:FormEvent<HTMLFormElement>) {
     event.preventDefault();setError("");setNotice("");
     try {
-      const response=await fetch("/api/admin/staff",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({name,email,departmentId,roleId,jobTitle})});
+      const response=await fetch(API_BASE + "/api/admin/staff",{method:"POST",credentials:"include",headers:{"Content-Type":"application/json"},body:JSON.stringify({name,email,departmentId,roleId,jobTitle})});
       const payload=await readApiJson<{message?:string}>(response);
       if(!response.ok) throw new Error(payload.message||"Unable to add staff member.");
       setNotice(payload.message||"Staff record created.");setName("");setEmail("");await loadMembers();
@@ -1196,7 +1197,7 @@ function StaffManagementPanel() {
     setError("");setNotice("");
     try {
       const status=member.status==="active"?"inactive":"active";
-      const response=await fetch(`/api/admin/staff/${member.id}/status`,{method:"PATCH",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({status})});
+      const response=await fetch(`${API_BASE}/api/admin/staff/${member.id}/status`,{method:"PATCH",credentials:"include",headers:{"Content-Type":"application/json"},body:JSON.stringify({status})});
       const payload=await readApiJson<{message?:string}>(response);
       if(!response.ok) throw new Error(payload.message||"Unable to update staff status.");
       setNotice(payload.message||"Staff status updated.");await loadMembers();
@@ -1208,7 +1209,7 @@ function StaffManagementPanel() {
       {loading&&<p>Loading staff records…</p>}
       {members.map((member)=><article className="business-activity" key={member.id}>
         <div><strong>{member.name}</strong><span>{member.jobTitle} · {staffDepartments.find((d)=>d.id===member.departmentId)?.name||member.departmentId}</span><span>{member.email}</span></div>
-        <div className="business-staff-actions"><small className={member.status==="active"?"staff-active":"staff-inactive"}>{member.status}</small>{member.status==="active"&&<button type="button" className="button button-outline" onClick={async()=>{setError("");setNotice("");try{const response=await fetch(`/api/admin/staff/${member.id}/invite`,{method:"POST",credentials:"same-origin"});const payload=await readApiJson<{message?:string}>(response);if(!response.ok)throw new Error(payload.message||"Unable to send invitation.");setNotice(payload.message||"Invitation sent.");}catch(reason){setError(reason instanceof Error?reason.message:"Unable to send invitation.");}}}>Send invitation</button>}<button type="button" className="button button-outline" onClick={()=>void toggleStatus(member)}>{member.status==="active"?"Deactivate":"Reactivate"}</button></div>
+        <div className="business-staff-actions"><small className={member.status==="active"?"staff-active":"staff-inactive"}>{member.status}</small>{member.status==="active"&&<button type="button" className="button button-outline" onClick={async()=>{setError("");setNotice("");try{const response=await fetch(`${API_BASE}/api/admin/staff/${member.id}/invite`,{method:"POST",credentials:"include"});const payload=await readApiJson<{message?:string}>(response);if(!response.ok)throw new Error(payload.message||"Unable to send invitation.");setNotice(payload.message||"Invitation sent.");}catch(reason){setError(reason instanceof Error?reason.message:"Unable to send invitation.");}}}>Send invitation</button>}<button type="button" className="button button-outline" onClick={()=>void toggleStatus(member)}>{member.status==="active"?"Deactivate":"Reactivate"}</button></div>
       </article>)}
       {!loading&&!members.length&&<p>No staff records yet. Add the first team member using the form.</p>}
     </section>
@@ -1241,10 +1242,10 @@ function BusinessDashboardPage() {
     event.preventDefault();
     setLoading(true); setError("");
     try {
-      const loginResponse = await fetch("/api/auth/login", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ username, password }) });
+      const loginResponse = await fetch(API_BASE + "/api/auth/login", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ username, password }) });
       const loginPayload = await readApiJson<{ message?: string }>(loginResponse);
       if (!loginResponse.ok) throw new Error(loginPayload.message || "Sign-in failed.");
-      const response = await fetch("/api/admin/leads?limit=100&offset=0", { credentials: "same-origin" });
+      const response = await fetch(API_BASE + "/api/admin/leads?limit=100&offset=0", { credentials: "include" });
       const payload = await readApiJson<{ message?: string; leads?: Lead[] }>(response);
       if (!response.ok) throw new Error(payload.message || "Unable to load dashboard.");
       setLeads(payload.leads || []); setAuthorization("session"); setPassword("");
@@ -1266,7 +1267,7 @@ function BusinessDashboardPage() {
 
   return (
     <main className="business-admin-shell">
-      <aside className="business-sidebar"><Logo /><span className="business-sidebar-label">BUSINESS CONTROL</span>{[["overview","Overview"],["leads","Lead management"],["analytics","Business analytics"],["content","Content management"],["people","Staff & roles"],["tasks","Staff tasks"],["customers","Customer accounts"],["projects","Projects"]].map(([id,label]) => <button key={id} className={active===id?"active":""} onClick={() => setActive(id)}>{label}</button>)}<button className="business-signout" onClick={async () => {await fetch("/api/auth/logout", {method:"POST",credentials:"same-origin"});setAuthorization("");setLeads([]);setUsername("");setActive("overview");}}>Sign out</button></aside>
+      <aside className="business-sidebar"><Logo /><span className="business-sidebar-label">BUSINESS CONTROL</span>{[["overview","Overview"],["leads","Lead management"],["analytics","Business analytics"],["content","Content management"],["people","Staff & roles"],["tasks","Staff tasks"],["customers","Customer accounts"],["projects","Projects"]].map(([id,label]) => <button key={id} className={active===id?"active":""} onClick={() => setActive(id)}>{label}</button>)}<button className="business-signout" onClick={async () => {await fetch(API_BASE + "/api/auth/logout", {method:"POST",credentials:"include"});setAuthorization("");setLeads([]);setUsername("");setActive("overview");}}>Sign out</button></aside>
       <section className="business-admin-main">
         <div className="business-admin-top"><div><Eyebrow>Boston Picks · Administration</Eyebrow><h1>{active === "overview" ? "Business overview" : active === "leads" ? "Lead management" : active === "analytics" ? "Business analytics" : active === "content" ? "Content management" : active === "people" ? "People & permissions" : active === "customers" ? "Customer accounts" : active === "tasks" ? "Staff task assignments" : "Project operations"}</h1><p>Live website enquiry data · latest 100 records</p></div><span className="business-live-label">Connected to enquiry API</span></div>
         {active === "overview" || active === "analytics" ? <><div className="business-kpi-grid">{[["Total leads",counts.total],["New enquiries",counts.new],["In progress",counts.active],["Closed",counts.closed]].map(([label,value])=><article className="business-kpi" key={label}><span>{label}</span><strong>{value}</strong><small>From website enquiries</small></article>)}</div><div className="business-panel"><h2>Enquiries by service</h2>{solutions.length ? solutions.map((item)=><div className="business-bar-row" key={item.solution}><span>{item.solution}</span><div><i style={{width:`${Math.max(4,item.count/Math.max(1,counts.total)*100)}%`}} /></div><b>{item.count}</b></div>) : <p>No enquiry data yet. New contact-form submissions will appear here.</p>}</div><div className="business-panel"><h2>Recent activity</h2>{leads.slice(0,6).map((lead)=><div className="business-activity" key={lead.id}><div><strong>{lead.name}</strong><span>{lead.organisation} · {lead.solution}</span></div><small>{lead.status}</small></div>)}{!leads.length && <p>There are no enquiries to report yet.</p>}</div></> : null}
