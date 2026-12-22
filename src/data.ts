@@ -29,10 +29,10 @@ export const pages: SitePage[] = [
     path: "/about",
     navLabel: "About us",
     title: "About Boston Picks | Technology and Innovation",
-    description: "Learn about Boston Picks, a Chennai technology company delivering software, digital, AI, automation and innovation services.",
+    description: "Learn about Boston Picks and its software, digital, AI, automation and innovation services.",
     eyebrow: "Company profile",
     headline: "Transforming ideas into intelligent solutions.",
-    intro: "Boston Picks is a technology and innovation company based in Chennai, Tamil Nadu. We help organisations plan, build and improve software, digital experiences and intelligent systems.",
+    intro: "Boston Picks is a technology and innovation company. We help organisations plan, build and improve software, digital experiences and intelligent systems.",
     image: team,
     imageAlt: "Professional technology team collaborating",
     features: [
@@ -276,8 +276,8 @@ export const pages: SitePage[] = [
   {
     path: "/careers",
     navLabel: "Careers",
-    title: "Careers at Boston Picks | Chennai",
-    description: "Explore careers and internship opportunities at Boston Picks in Chennai.",
+    title: "Careers at Boston Picks",
+    description: "Explore career and internship opportunities at Boston Picks. Current vacancies are published only when confirmed.",
     eyebrow: "Careers",
     headline: "Bring curiosity to work that moves forward.",
     intro: "We welcome introductions from people interested in software, AI, marketing, design and technology delivery. Current vacancies are published only when they are open.",
