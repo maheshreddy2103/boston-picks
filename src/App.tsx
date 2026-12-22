@@ -167,6 +167,8 @@ function Header() {
             { label: "Public sector", to: "/industries/public-sector", detail: "Government, municipalities and institutions" },
             { label: "Enterprise & industry", to: "/industries/enterprise", detail: "Manufacturing, infrastructure and corporate" },
             { label: "Education & research", to: "/industries/education", detail: "Universities and research organisations" },
+            { label: "Healthcare", to: "/industries/healthcare", detail: "Healthcare providers and organisations" },
+            { label: "Retail & e-commerce", to: "/industries/retail", detail: "Retailers and digital commerce" },
           ])}
           <Link to="/our-work">Our work</Link>
           <Link to="/insights">Insights</Link>
@@ -731,12 +733,12 @@ function ShowcaseListing({ type }: { type: "work" | "insights" | "industries" })
   return (
     <section className="showcase-section section-pad">
       <div className="page-width">
-        <SectionTitle eyebrow={type === "work" ? "Portfolio examples" : "Insights library"} title={title} copy={copy} />
+        <SectionTitle eyebrow={type === "work" ? "Portfolio examples" : type === "insights" ? "Insights library" : "Industry capabilities"} title={title} copy={copy} />
         <div className="showcase-grid">
           {items.map((item) => (
             <Link to={item.path} className="showcase-card" key={item.path}>
               <div className="showcase-image"><img src={item.image} alt={item.imageAlt} loading="lazy" /><span>{item.status}</span></div>
-              <div className="showcase-copy"><small>{item.category}</small><h3>{item.title}</h3><p>{item.summary}</p><span className="card-link">{type === "work" ? "View example" : "Read article"} <ArrowRight size={15} /></span></div>
+              <div className="showcase-copy"><small>{item.category}</small><h3>{item.title}</h3><p>{item.summary}</p><span className="card-link">{type === "work" ? "View example" : type === "insights" ? "Read article" : "Explore sector"} <ArrowRight size={15} /></span></div>
             </Link>
           ))}
         </div>
@@ -772,9 +774,9 @@ function DetailPage({ page }: { page: SitePage }) {
         {page.path === "/our-work" || page.path === "/projects" ? <ShowcaseListing type="work" /> : null}
         {page.path === "/insights" ? <ShowcaseListing type="insights" /> : null}
         {page.path === "/industries" ? <ShowcaseListing type="industries" /> : null}
-        {page.path !== "/our-work" && page.path !== "/projects" && page.path !== "/insights" && page.path !== "/industries" && page.path !== "/industries" && page.path !== "/industries" ? <FeatureGrid page={page} /> : null}
-        {page.path !== "/our-work" && page.path !== "/projects" && page.path !== "/insights" ? <Applications page={page} /> : null}
-        {page.path !== "/our-work" && page.path !== "/projects" && page.path !== "/insights" ? <RelatedLinks page={page} /> : null}
+        {page.path !== "/our-work" && page.path !== "/projects" && page.path !== "/insights" && page.path !== "/industries" ? <FeatureGrid page={page} /> : null}
+        {page.path !== "/our-work" && page.path !== "/projects" && page.path !== "/insights" && page.path !== "/industries" ? <Applications page={page} /> : null}
+        {page.path !== "/our-work" && page.path !== "/projects" && page.path !== "/insights" && page.path !== "/industries" ? <RelatedLinks page={page} /> : null}
         {page.path !== "/our-work" && page.path !== "/projects" && page.path !== "/insights" && page.path !== "/industries" ? <FAQSection /> : null}
         {page.note && <section className="sample-note-section"><div className="page-width"><p>{page.note}</p></div></section>}
         <section className="detail-cta">
