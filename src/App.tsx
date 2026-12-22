@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { Link, Route, Routes, useLocation } from "react-router-dom";
 import { pages, productLinks, portfolioItems, insightItems, industryItems, type SitePage } from "./data";
+import { staffDepartments } from "./portalRoles";
 
 const imageOptions = {
   hero: "https://images.unsplash.com/photo-1497366754035-f200968a6e72?auto=format&fit=crop&w=2200&q=90",
@@ -929,6 +930,7 @@ function EnquiryForm() {
   );
 }
 
+type StaffMember = { id:number; name:string; email:string; departmentId:string; roleId:string; jobTitle:string; status:"active"|"inactive"; createdAt:string };
 type Lead = {
   id: number;
   name: string;
@@ -1101,6 +1103,74 @@ function PortalAccessPage() {
   );
 }
 
+
+function StaffManagementPanel() {
+  const [members,setMembers]=useState<StaffMember[]>([]);
+  const [name,setName]=useState("");
+  const [email,setEmail]=useState("");
+  const [departmentId,setDepartmentId]=useState(staffDepartments[0].id);
+  const [roleId,setRoleId]=useState(staffDepartments[0].roles[0].id);
+  const [jobTitle,setJobTitle]=useState(staffDepartments[0].roles[0].title);
+  const [error,setError]=useState("");
+  const [notice,setNotice]=useState("");
+  const [loading,setLoading]=useState(false);
+  const selectedDepartment=staffDepartments.find((department)=>department.id===departmentId) || staffDepartments[0];
+  async function loadMembers() {
+    setLoading(true);setError("");
+    try {
+      const response=await fetch("/api/admin/staff",{credentials:"same-origin"});
+      const payload=await readApiJson<{message?:string;staff?:StaffMember[]}>(response);
+      if(!response.ok) throw new Error(payload.message||"Unable to load staff directory.");
+      setMembers(payload.staff||[]);
+    } catch(reason) {setError(reason instanceof Error?reason.message:"Unable to load staff.");}
+    finally {setLoading(false);}
+  }
+  useEffect(()=>{void loadMembers();},[]);
+  async function addMember(event:FormEvent<HTMLFormElement>) {
+    event.preventDefault();setError("");setNotice("");
+    try {
+      const response=await fetch("/api/admin/staff",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({name,email,departmentId,roleId,jobTitle})});
+      const payload=await readApiJson<{message?:string}>(response);
+      if(!response.ok) throw new Error(payload.message||"Unable to add staff member.");
+      setNotice(payload.message||"Staff record created.");setName("");setEmail("");await loadMembers();
+    } catch(reason) {setError(reason instanceof Error?reason.message:"Unable to add staff member.");}
+  }
+  async function toggleStatus(member:StaffMember) {
+    setError("");setNotice("");
+    try {
+      const status=member.status==="active"?"inactive":"active";
+      const response=await fetch(`/api/admin/staff/${member.id}/status`,{method:"PATCH",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({status})});
+      const payload=await readApiJson<{message?:string}>(response);
+      if(!response.ok) throw new Error(payload.message||"Unable to update staff status.");
+      setNotice(payload.message||"Staff status updated.");await loadMembers();
+    } catch(reason) {setError(reason instanceof Error?reason.message:"Unable to update status.");}
+  }
+  return <div className="business-staff-layout">
+    <section className="business-panel">
+      <div className="business-panel-heading"><h2>Staff directory</h2><span>{members.length} records</span></div>
+      {loading&&<p>Loading staff records…</p>}
+      {members.map((member)=><article className="business-activity" key={member.id}>
+        <div><strong>{member.name}</strong><span>{member.jobTitle} · {staffDepartments.find((d)=>d.id===member.departmentId)?.name||member.departmentId}</span><span>{member.email}</span></div>
+        <div className="business-staff-actions"><small className={member.status==="active"?"staff-active":"staff-inactive"}>{member.status}</small><button type="button" className="button button-outline" onClick={()=>void toggleStatus(member)}>{member.status==="active"?"Deactivate":"Reactivate"}</button></div>
+      </article>)}
+      {!loading&&!members.length&&<p>No staff records yet. Add the first team member using the form.</p>}
+    </section>
+    <section className="business-panel">
+      <h2>Add a staff member</h2>
+      <p>Create an internal staff directory record and assign a department and job role. This does not yet send an invitation or create portal login credentials.</p>
+      <form className="business-staff-form" onSubmit={addMember}>
+        <label>Full name<input required minLength={2} maxLength={120} value={name} onChange={(event)=>setName(event.target.value)} /></label>
+        <label>Work email<input required type="email" maxLength={254} value={email} onChange={(event)=>setEmail(event.target.value)} /></label>
+        <label>Department<select value={departmentId} onChange={(event)=>{const next=staffDepartments.find((d)=>d.id===event.target.value)||staffDepartments[0];setDepartmentId(next.id);setRoleId(next.roles[0].id);setJobTitle(next.roles[0].title);}}>{staffDepartments.map((department)=><option key={department.id} value={department.id}>{department.name}</option>)}</select></label>
+        <label>Job role<select value={roleId} onChange={(event)=>{const next=selectedDepartment.roles.find((role)=>role.id===event.target.value)||selectedDepartment.roles[0];setRoleId(next.id);setJobTitle(next.title);}}>{selectedDepartment.roles.map((role)=><option key={role.id} value={role.id}>{role.title}</option>)}</select></label>
+        <button className="button button-dark" type="submit">Add staff record <ArrowRight size={15}/></button>
+      </form>
+      {error&&<p className="admin-error" role="alert">{error}</p>}
+      {notice&&<p className="admin-success" role="status">{notice}</p>}
+    </section>
+  </div>;
+}
+
 function BusinessDashboardPage() {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -1145,7 +1215,8 @@ function BusinessDashboardPage() {
         {active === "overview" || active === "analytics" ? <><div className="business-kpi-grid">{[["Total leads",counts.total],["New enquiries",counts.new],["In progress",counts.active],["Closed",counts.closed]].map(([label,value])=><article className="business-kpi" key={label}><span>{label}</span><strong>{value}</strong><small>From website enquiries</small></article>)}</div><div className="business-panel"><h2>Enquiries by service</h2>{solutions.length ? solutions.map((item)=><div className="business-bar-row" key={item.solution}><span>{item.solution}</span><div><i style={{width:`${Math.max(4,item.count/Math.max(1,counts.total)*100)}%`}} /></div><b>{item.count}</b></div>) : <p>No enquiry data yet. New contact-form submissions will appear here.</p>}</div><div className="business-panel"><h2>Recent activity</h2>{leads.slice(0,6).map((lead)=><div className="business-activity" key={lead.id}><div><strong>{lead.name}</strong><span>{lead.organisation} · {lead.solution}</span></div><small>{lead.status}</small></div>)}{!leads.length && <p>There are no enquiries to report yet.</p>}</div></> : null}
         {active === "leads" ? <div className="business-panel"><div className="business-panel-heading"><h2>Website enquiries</h2><span>{counts.total} loaded</span></div>{leads.map((lead)=><article className="business-lead-row" key={lead.id}><div><small>{lead.category} · {lead.solution}</small><h3>{lead.name} — {lead.organisation}</h3><p>{lead.email} · {lead.phone}</p><p>{lead.message}</p></div><span className={`lead-pill lead-${lead.status}`}>{lead.status}</span></article>)}{!leads.length && <p>No leads received yet.</p>}</div> : null}
         {active === "content" ? <div className="business-panel"><h2>Website content studio</h2><p>Content management is planned for editable pages, service descriptions, portfolio entries, blog posts, FAQs, SEO metadata and publishing approvals.</p><div className="business-feature-list"><span><FileText size={18}/> Page and landing-page editor</span><span><FileText size={18}/> Blog and insights publishing</span><span><FileText size={18}/> Portfolio and case-study library</span><span><FileText size={18}/> Media library and SEO fields</span><span><FileText size={18}/> Draft, review and publish workflow</span></div><p className="business-module-state">Not connected yet — this section is a planned module, not a live CMS. No content is being falsely shown as saved or published.</p></div> : null}
-        {active === "people" || active === "projects" ? <div className="business-panel"><h2>{active === "people" ? "Staff directory & role access" : "Project delivery workspace"}</h2><p>{active === "people" ? "Department and job-role catalogue is defined. Individual staff accounts, invitations, permission enforcement and audit history still need the authentication and persistent database layer." : "Project records, milestones, task assignments, client visibility and delivery reporting are part of the next implementation phase."}</p><p className="business-module-state">Module not live yet. This preview does not create accounts or expose customer records.</p></div> : null}
+        {active === "people" ? <StaffManagementPanel /> : null}
+        {active === "projects" ? <div className="business-panel"><h2>Project delivery workspace</h2><p>Project records, milestones, task assignments, client visibility and delivery reporting are the next implementation milestone.</p><p className="business-module-state">Project workflows are not live yet.</p></div> : null}
         <div className="business-admin-footer"><span><LayoutDashboard size={15}/> Admin preview</span><span>Showing up to 100 enquiries</span></div>
       </section>
     </main>
