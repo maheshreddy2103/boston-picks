@@ -57,6 +57,18 @@ database.exec(`
     created_at TEXT NOT NULL
   );
   CREATE INDEX IF NOT EXISTS admin_sessions_expiry_idx ON admin_sessions(expires_at);
+  CREATE TABLE IF NOT EXISTS staff_members (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    email TEXT NOT NULL COLLATE NOCASE UNIQUE,
+    department_id TEXT NOT NULL,
+    role_id TEXT NOT NULL,
+    job_title TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active','inactive')),
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS staff_department_idx ON staff_members(department_id,status);
 `);
 
 
@@ -240,6 +252,57 @@ function requireAdmin(req, res, next) {
   req.adminUserId = session.user_id;
   return next();
 }
+
+
+const staffDepartments = {
+  leadership: { name: "Leadership & Operations", roles: ["director","operations_manager","project_manager","hr_manager","hr_executive"] },
+  web_software: { name: "Web & Software Development", roles: ["tech_lead","business_analyst","ui_ux_designer","frontend_developer","backend_developer","full_stack_developer","mobile_developer","qa_engineer","devops_engineer","support_engineer"] },
+  digital_marketing: { name: "Digital Marketing & Growth", roles: ["marketing_director","marketing_manager","marketing_strategist","seo_specialist","sem_specialist","social_media_manager","content_writer","email_marketer","marketing_analyst","cro_specialist"] },
+  creative: { name: "Creative, Design & Production", roles: ["creative_director","graphic_designer","video_editor","motion_designer","photographer","content_producer"] },
+  ai_data: { name: "AI, Automation & Data", roles: ["ai_lead","ai_engineer","automation_developer","data_analyst","data_engineer"] },
+  sales_accounts: { name: "Sales, Accounts & Customer Success", roles: ["sales_manager","business_development","account_manager","customer_success","support_agent"] },
+  finance_admin: { name: "Finance & Administration", roles: ["finance_manager","accountant","admin_executive"] },
+};
+const staffSchema = z.object({
+  name: z.string().trim().min(2).max(120),
+  email: z.string().trim().email().max(254),
+  departmentId: z.string().min(2).max(50),
+  roleId: z.string().min(2).max(60),
+  jobTitle: z.string().trim().min(2).max(120),
+});
+app.get("/api/admin/staff", requireAdmin, (_req, res) => {
+  const members = database.prepare(`
+    SELECT id,name,email,department_id AS departmentId,role_id AS roleId,
+      job_title AS jobTitle,status,created_at AS createdAt
+    FROM staff_members ORDER BY department_id,name
+  `).all();
+  return res.json({ staff: members, departments: Object.entries(staffDepartments).map(([id,value]) => ({ id, name:value.name })) });
+});
+app.post("/api/admin/staff", requireAdmin, (req, res) => {
+  const parsed = staffSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ message: "Check the staff details and try again." });
+  const department = staffDepartments[parsed.data.departmentId];
+  if (!department || !department.roles.includes(parsed.data.roleId)) return res.status(400).json({ message: "That role does not belong to the selected department." });
+  const now = new Date().toISOString();
+  try {
+    const result = database.prepare(`
+      INSERT INTO staff_members (name,email,department_id,role_id,job_title,created_at,updated_at)
+      VALUES (?,?,?,?,?,?,?)
+    `).run(parsed.data.name,parsed.data.email,parsed.data.departmentId,parsed.data.roleId,parsed.data.jobTitle,now,now);
+    return res.status(201).json({ id:Number(result.lastInsertRowid), message:"Staff record created. Portal login will be enabled after invitation and account activation are implemented." });
+  } catch (error) {
+    if (String(error.message).includes("UNIQUE")) return res.status(409).json({ message:"A staff record with this email already exists." });
+    throw error;
+  }
+});
+app.patch("/api/admin/staff/:id/status", requireAdmin, (req,res) => {
+  const id=Number(req.params.id);
+  const parsed=z.object({status:z.enum(["active","inactive"])}).safeParse(req.body);
+  if (!Number.isSafeInteger(id)||id<1||!parsed.success) return res.status(400).json({message:"Provide a valid staff record and status."});
+  const result=database.prepare("UPDATE staff_members SET status=?,updated_at=? WHERE id=?").run(parsed.data.status,new Date().toISOString(),id);
+  if (!result.changes) return res.status(404).json({message:"Staff record not found."});
+  return res.json({message:"Staff status updated."});
+});
 
 app.post("/api/contact", enquiryLimiter, async (req, res) => {
   const parsed = enquirySchema.safeParse(req.body);
