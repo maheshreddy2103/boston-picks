@@ -1148,7 +1148,7 @@ function PortalAccessPage() {
         <div className="portal-access-heading"><Eyebrow>Secure workspace</Eyebrow><h1>One company. Connected teams.</h1><p>Choose the workspace that matches your role. Access is restricted to accounts provisioned by the organisation.</p></div>
         <div className="portal-choice-grid">
           <article className="portal-choice"><span className="portal-choice-icon"><Users size={25} /></span><small>FOR EMPLOYEES & DELIVERY TEAMS</small><h2>Staff workspace</h2><p>Department work queues, assigned projects, tasks, timesheets, leave and team coordination.</p><Link className="button button-dark" to="/staff/login">Staff sign in <ArrowRight size={15}/></Link><span className="portal-coming">Invitation-only access</span></article>
-          <article className="portal-choice"><span className="portal-choice-icon"><BriefcaseBusiness size={25} /></span><small>FOR CUSTOMERS & PARTNERS</small><h2>Client workspace</h2><p>Project milestones, requirements, approvals, shared files and communication with the delivery team.</p><span className="portal-coming">Client invitations required</span></article>
+          <article className="portal-choice"><span className="portal-choice-icon"><BriefcaseBusiness size={25} /></span><small>FOR CUSTOMERS & PARTNERS</small><h2>Client workspace</h2><p>Project milestones, requirements, approvals, shared files and communication with the delivery team.</p><Link className="button button-dark" to="/client/login">Customer sign in <ArrowRight size={15}/></Link><span className="portal-coming">Invitation-only access</span></article>
         </div>
         <p className="portal-security-note">These portals are being prepared. No public self-registration or sample passwords are enabled.</p>
       </main>
