@@ -1,6 +1,11 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import {
   ArrowDownRight,
+  BarChart3,
+  BriefcaseBusiness,
+  FileText,
+  LayoutDashboard,
+  Users,
   ArrowRight,
   ArrowUpRight,
   Check,
@@ -172,6 +177,7 @@ function Header() {
           ])}
           <Link to="/our-work">Our work</Link>
           <Link to="/insights">Insights</Link>
+          <Link to="/portal">Portals</Link>
         </nav>
         <Link className="button button-dark header-cta" to="/contact">
           Contact us <ArrowUpRight size={16} />
@@ -204,6 +210,7 @@ function Header() {
           <Link to="/insights">Insights</Link>
           <Link to="/partnerships">Partnerships</Link>
           <Link to="/careers">Careers</Link>
+          <Link to="/portal">Staff & client portals</Link>
           <Link className="mobile-contact" to="/contact">Contact our team <ArrowRight size={17} /></Link>
         </nav>
       )}
@@ -256,6 +263,8 @@ function Footer() {
           <Link to="/services">Services</Link>
           <Link to="/products">Products</Link>
           <Link to="/industries">Industries</Link>
+          <Link to="/portal">Staff & client portals</Link>
+          <Link to="/admin">Business dashboard</Link>
         </div>
         <div className="footer-column">
           <h3>Our work</h3>
@@ -1078,6 +1087,74 @@ function LeadsAdminPage() {
   );
 }
 
+
+function PortalAccessPage() {
+  return (
+    <>
+      <Seo />
+      <main className="portal-access page-width">
+        <div className="portal-access-heading"><Eyebrow>Secure workspace</Eyebrow><h1>One company. Connected teams.</h1><p>Choose the workspace that matches your role. Access is restricted to accounts provisioned by the organisation.</p></div>
+        <div className="portal-choice-grid">
+          <article className="portal-choice"><span className="portal-choice-icon"><Users size={25} /></span><small>FOR EMPLOYEES & DELIVERY TEAMS</small><h2>Staff workspace</h2><p>Department work queues, assigned projects, tasks, timesheets, leave and team coordination.</p><span className="portal-coming">Account provisioning required</span></article>
+          <article className="portal-choice"><span className="portal-choice-icon"><BriefcaseBusiness size={25} /></span><small>FOR CUSTOMERS & PARTNERS</small><h2>Client workspace</h2><p>Project milestones, requirements, approvals, shared files and communication with the delivery team.</p><span className="portal-coming">Client invitations required</span></article>
+        </div>
+        <p className="portal-security-note">These portals are being prepared. No public self-registration or sample passwords are enabled.</p>
+      </main>
+    </>
+  );
+}
+
+function BusinessDashboardPage() {
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const [authorization, setAuthorization] = useState("");
+  const [leads, setLeads] = useState<Lead[]>([]);
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [active, setActive] = useState("overview");
+
+  async function signIn(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setLoading(true); setError("");
+    const bytes = new TextEncoder().encode(`${username}:${password}`);
+    let binary = ""; bytes.forEach((byte) => { binary += String.fromCharCode(byte); });
+    const token = `Basic ${btoa(binary)}`;
+    try {
+      const response = await fetch("/api/admin/leads?limit=100&offset=0", { headers: { Authorization: token } });
+      const payload = await readApiJson<{ message?: string; leads?: Lead[] }>(response);
+      if (!response.ok) throw new Error(payload.message || "Sign-in failed.");
+      setLeads(payload.leads || []); setAuthorization(token); setPassword("");
+    } catch (reason) { setError(reason instanceof Error ? reason.message : "Unable to load dashboard."); }
+    finally { setLoading(false); }
+  }
+
+  const counts = {
+    total: leads.length,
+    new: leads.filter((lead) => lead.status === "new").length,
+    active: leads.filter((lead) => lead.status === "contacted" || lead.status === "qualified").length,
+    closed: leads.filter((lead) => lead.status === "closed").length,
+  };
+  const solutions = [...new Set(leads.map((lead) => lead.solution))].map((solution) => ({ solution, count: leads.filter((lead) => lead.solution === solution).length })).sort((a,b) => b.count-a.count);
+
+  if (!authorization) return (
+    <main className="admin-shell"><section className="admin-login"><div className="admin-logo"><Logo /></div><Eyebrow>Business control centre</Eyebrow><h1>Admin dashboard</h1><p>Sign in with the existing lead-dashboard credentials to view live website enquiries and the current business overview.</p><form className="admin-login-form" onSubmit={signIn}><label>Username<input required autoComplete="username" value={username} onChange={(event) => setUsername(event.target.value)} /></label><label>Password<input required type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} /></label><button className="button button-dark" disabled={loading}>{loading ? "Signing in…" : "Open dashboard"} <ArrowRight size={16} /></button></form>{error && <p className="admin-error">{error}</p>}<p className="admin-security-note">No demo credentials are provided. Configure the existing ADMIN_USERNAME and ADMIN_PASSWORD environment variables on the server.</p></section></main>
+  );
+
+  return (
+    <main className="business-admin-shell">
+      <aside className="business-sidebar"><Logo /><span className="business-sidebar-label">BUSINESS CONTROL</span>{[["overview","Overview"],["leads","Lead management"],["analytics","Business analytics"],["content","Content management"],["people","Staff & roles"],["projects","Projects"]].map(([id,label]) => <button key={id} className={active===id?"active":""} onClick={() => setActive(id)}>{label}</button>)}<button className="business-signout" onClick={() => {setAuthorization("");setLeads([]);setUsername("");setActive("overview");}}>Sign out</button></aside>
+      <section className="business-admin-main">
+        <div className="business-admin-top"><div><Eyebrow>Boston Picks · Administration</Eyebrow><h1>{active === "overview" ? "Business overview" : active === "leads" ? "Lead management" : active === "analytics" ? "Business analytics" : active === "content" ? "Content management" : active === "people" ? "People & permissions" : "Project operations"}</h1><p>Live website enquiry data · latest 100 records</p></div><span className="business-live-label">Connected to enquiry API</span></div>
+        {active === "overview" || active === "analytics" ? <><div className="business-kpi-grid">{[["Total leads",counts.total],["New enquiries",counts.new],["In progress",counts.active],["Closed",counts.closed]].map(([label,value])=><article className="business-kpi" key={label}><span>{label}</span><strong>{value}</strong><small>From website enquiries</small></article>)}</div><div className="business-panel"><h2>Enquiries by service</h2>{solutions.length ? solutions.map((item)=><div className="business-bar-row" key={item.solution}><span>{item.solution}</span><div><i style={{width:`${Math.max(4,item.count/Math.max(1,counts.total)*100)}%`}} /></div><b>{item.count}</b></div>) : <p>No enquiry data yet. New contact-form submissions will appear here.</p>}</div><div className="business-panel"><h2>Recent activity</h2>{leads.slice(0,6).map((lead)=><div className="business-activity" key={lead.id}><div><strong>{lead.name}</strong><span>{lead.organisation} · {lead.solution}</span></div><small>{lead.status}</small></div>)}{!leads.length && <p>There are no enquiries to report yet.</p>}</div></> : null}
+        {active === "leads" ? <div className="business-panel"><div className="business-panel-heading"><h2>Website enquiries</h2><span>{counts.total} loaded</span></div>{leads.map((lead)=><article className="business-lead-row" key={lead.id}><div><small>{lead.category} · {lead.solution}</small><h3>{lead.name} — {lead.organisation}</h3><p>{lead.email} · {lead.phone}</p><p>{lead.message}</p></div><span className={`lead-pill lead-${lead.status}`}>{lead.status}</span></article>)}{!leads.length && <p>No leads received yet.</p>}</div> : null}
+        {active === "content" ? <div className="business-panel"><h2>Website content studio</h2><p>Content management is planned for editable pages, service descriptions, portfolio entries, blog posts, FAQs, SEO metadata and publishing approvals.</p><div className="business-feature-list"><span><FileText size={18}/> Page and landing-page editor</span><span><FileText size={18}/> Blog and insights publishing</span><span><FileText size={18}/> Portfolio and case-study library</span><span><FileText size={18}/> Media library and SEO fields</span><span><FileText size={18}/> Draft, review and publish workflow</span></div><p className="business-module-state">Not connected yet — this section is a planned module, not a live CMS. No content is being falsely shown as saved or published.</p></div> : null}
+        {active === "people" || active === "projects" ? <div className="business-panel"><h2>{active === "people" ? "Staff directory & role access" : "Project delivery workspace"}</h2><p>{active === "people" ? "Department and job-role catalogue is defined. Individual staff accounts, invitations, permission enforcement and audit history still need the authentication and persistent database layer." : "Project records, milestones, task assignments, client visibility and delivery reporting are part of the next implementation phase."}</p><p className="business-module-state">Module not live yet. This preview does not create accounts or expose customer records.</p></div> : null}
+        <div className="business-admin-footer"><span><LayoutDashboard size={15}/> Admin preview</span><span>Showing up to 100 enquiries</span></div>
+      </section>
+    </main>
+  );
+}
+
 function ContactPage() {
   const page: SitePage = {
     path: "/contact",
@@ -1138,6 +1215,8 @@ function RoutedPage() {
   const page = pages.find((candidate) => candidate.path === location.pathname);
   if (location.pathname === "/") return <Home />;
   if (location.pathname === "/admin/leads") return <LeadsAdminPage />;
+  if (location.pathname === "/admin") return <BusinessDashboardPage />;
+  if (location.pathname === "/portal" || location.pathname === "/staff/login" || location.pathname === "/client/login") return <PortalAccessPage />;
   if (location.pathname === "/contact") return <ContactPage />;
   if (location.pathname === "/products") return <ProductIndex />;
   if (page) return <DetailPage page={page} />;
@@ -1146,7 +1225,7 @@ function RoutedPage() {
 
 export default function App() {
   const { pathname } = useLocation();
-  const isAdmin = pathname === "/admin/leads";
+  const isAdmin = pathname.startsWith("/admin") || pathname.startsWith("/staff") || pathname.startsWith("/client") || pathname === "/portal";
 
   return (
     <>
