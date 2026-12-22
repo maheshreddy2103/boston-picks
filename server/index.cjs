@@ -33,7 +33,7 @@ const passwordDigest = (password, salt) =>
 const cookieOptions = [
   "Path=/",
   "HttpOnly",
-  "SameSite=Strict",
+  production ? "SameSite=None" : "SameSite=Lax",
   "Max-Age=28800",
   ...(production ? ["Secure"] : []),
 ].join("; ");
@@ -50,7 +50,7 @@ function createStaffSessionCookie(token) {
 }
 
 function clearCookie(name) {
-  return `${name}=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0${production ? "; Secure" : ""}`;
+  return `${name}=; Path=/; HttpOnly; ${production ? "SameSite=None; Secure" : "SameSite=Lax"}; Max-Age=0`;
 }
 
 function secureStringEqual(left, right) {
@@ -247,6 +247,34 @@ app.use(helmet({
       }
     : false,
 }));
+
+const allowedOrigins = new Set(
+  (process.env.FRONTEND_ORIGINS || "")
+    .split(",")
+    .map((origin) => origin.trim().replace(/\\/$/, ""))
+    .filter(Boolean),
+);
+
+// Credentialed CORS is restricted to the exact GitHub Pages origins configured in Render.
+// Origin validation also protects state-changing requests from cross-site request forgery.
+app.use((req, res, next) => {
+  const origin = (req.headers.origin || "").replace(/\\/$/, "");
+  if (origin) {
+    if (!allowedOrigins.has(origin)) {
+      return res.status(403).json({ message: "This website is not authorised to access the Boston Picks API." });
+    }
+    res.setHeader("Access-Control-Allow-Origin", origin);
+    res.setHeader("Access-Control-Allow-Credentials", "true");
+    res.setHeader("Vary", "Origin");
+    res.setHeader("Access-Control-Allow-Methods", "GET,POST,PATCH,DELETE,OPTIONS");
+    res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+    if (req.method === "OPTIONS") return res.sendStatus(204);
+  }
+  if (["POST", "PATCH", "PUT", "DELETE"].includes(req.method) && req.headers.origin && !allowedOrigins.has(origin)) {
+    return res.status(403).json({ message: "Request origin is not authorised." });
+  }
+  return next();
+});
 
 app.use(express.json({ limit: "20kb" }));
 
