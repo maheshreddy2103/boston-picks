@@ -25,6 +25,17 @@ Run `npm run build`, then set `NODE_ENV=production` and start with `npm start`. 
 
 Before launch:
 
-- Replace `scrapifyecotech.com` in `public/robots.txt` and `public/sitemap.xml` with the verified production domain.
-- Add the relevant analytics or Search Console IDs to the environment only after configuring the required privacy notice and consent practices.
-- Confirm product specifications, demonstration availability and any deployment evidence with Boston Picks. Project, news and careers content intentionally does not invent customers, results or vacancies.
+- Set the verified production domain and generate a sitemap for that domain. The old `scrapifyecotech.com` sitemap reference has been removed so search engines are not sent to an unrelated or unverified domain.
+- Add analytics or Search Console IDs only after configuring the required privacy notice and consent practices.
+- Review every item marked DEMO CONCEPT, PRODUCT CONCEPT, SAMPLE ARTICLE or CAPABILITY OVERVIEW in `src/data.ts`. Replace it with approved content or remove it before representing it as completed work or published editorial content.
+- Confirm product specifications, demonstration availability and any deployment evidence with Boston Picks. Do not publish invented customers, testimonials, employee profiles, performance results, vacancies or office addresses.
+
+## Website content editing
+
+The replaceable portfolio examples, insight drafts and industry capability cards are centrally maintained in `src/data.ts` (`portfolioItems`, `insightItems` and `industryItems`). Each item links to a detail page generated from the same data, so the title, summary, category and image can be updated in one place.
+
+## Preview deployment
+
+The `website/preview-workflow` branch is connected to the Render preview service through `render.yaml`. Push reviewed changes to this branch to trigger a preview deployment. Merge into `main` only after the preview is checked.
+
+The current free preview uses temporary SQLite storage at `/tmp/leads.sqlite`. Data on this filesystem can be lost when the service restarts or redeploys. Do not use it for real customer enquiries. Before production, move lead storage to a persistent database or supported persistent disk and configure SMTP credentials and strong admin credentials.
