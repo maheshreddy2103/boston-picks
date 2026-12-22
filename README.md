@@ -1,41 +1,68 @@
-# Boston Picks website
+# Boston Picks Staff Website and Shared API
 
-Responsive React, TypeScript, Vite and Tailwind website for Boston Picks.
+This repository contains the Boston Picks public/staff website and the existing shared API service. The customer portal is maintained independently in `Boston-customer`. Both frontends use this API and its PostgreSQL database; the customer repository does not create a backend or database.
 
-## Run locally
+## Local development
 
-```sh
+Requirements: Node.js 22.13+ and access to the existing shared PostgreSQL database.
+
+```powershell
 npm install
+Copy-Item .env.example .env
+```
+
+Set `DATABASE_URL` in `.env` to the existing database connection string and configure a unique `ADMIN_USERNAME` and `ADMIN_PASSWORD` (at least 14 characters). The API will not start without PostgreSQL. SMTP is required only for invitation and email delivery. Keep `.env` private.
+
+Run the staff website and API together:
+
+```powershell
 npm run dev
 ```
 
-The Vite site runs on port 5173 and proxies `/api` requests to the contact service on port 3001.
+The staff site runs on Vite (normally port 5173) and proxies `/api` to the API on port 3001. If `DATABASE_URL` is not available yet, run only the frontend:
 
-## Enquiry storage and dashboard
+```powershell
+npm run dev:web
+```
 
-Copy `.env.example` to `.env`. Set a unique `ADMIN_USERNAME` and `ADMIN_PASSWORD` (at least 5 characters) to enable the private dashboard at `/admin/leads`. Longer passwords are strongly recommended, especially in production. Enquiries are stored in SQLite at `data/leads.sqlite` by default, even if SMTP is not configured. Leads older than `LEAD_RETENTION_DAYS` (180 by default) are automatically deleted.
+In frontend-only mode, pages load but API-backed features (sign-in, enquiries, customer/staff data) remain unavailable until the existing API and PostgreSQL are configured. The combined `npm run dev` now leaves Vite running if the API exits, instead of terminating both processes. Vite chooses another port when 5173 is occupied; stop only a development server you started if you need that port.
 
-The contact endpoint validates fields, rate-limits submissions and uses a honeypot. Optional SMTP configuration (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `CONTACT_FROM`, `CONTACT_TO`) emails new leads as a notification; a mail failure does not discard the saved enquiry.
+In a second terminal, run the customer site from the sibling repository:
 
-The dashboard uses HTTP Basic authentication and must only be used over HTTPS in production. Deploy the SQLite database directory on persistent private storage and back it up securely. The data directory is excluded from Git.
+```powershell
+Set-Location ..\Boston-customer
+npm install
+Copy-Item .env.example .env
+npm run dev
+```
 
-## Production
+The customer site uses its Vite `/api` proxy; with both sites running, Vite normally selects port 5174. Add both local origins to `FRONTEND_ORIGINS` in the staff `.env` as shown in `.env.example`.
 
-Run `npm run build`, then set `NODE_ENV=production` and start with `npm start`. The Node service serves the built site, stores leads and handles the private dashboard APIs.
+## Shared platform behavior
 
-Before launch:
+- The API initializes PostgreSQL tables for leads, admin/staff/customer accounts and sessions, projects, milestones, updates, tasks, tickets and ticket messages.
+- Admins create and invite staff and customer accounts. Activation links expire after 24 hours; public self-registration is disabled.
+- Admins create customer projects, milestones and updates. Staff project, milestone and ticket actions require the corresponding role permission on the API. Staff task reads and updates are scoped to the signed-in staff member.
+- Customer sessions are scoped to that customer record: portal queries filter projects, updates, tickets and ticket conversations by the authenticated customer ID.
+- Passwords use salted scrypt hashes. Session tokens are random, HttpOnly cookies; only token hashes are persisted.
+- Credentialed CORS accepts only configured exact origins. The two GitHub Pages apps share the origin `https://maheshreddy2103.github.io`.
 
-- Set the verified production domain and generate a sitemap for that domain. The old `scrapifyecotech.com` sitemap reference has been removed so search engines are not sent to an unrelated or unverified domain.
-- Add analytics or Search Console IDs only after configuring the required privacy notice and consent practices.
-- Review every item marked DEMO CONCEPT, PRODUCT CONCEPT, SAMPLE ARTICLE or CAPABILITY OVERVIEW in `src/data.ts`. Replace it with approved content or remove it before representing it as completed work or published editorial content.
-- Confirm product specifications, demonstration availability and any deployment evidence with Boston Picks. Do not publish invented customers, testimonials, employee profiles, performance results, vacancies or office addresses.
+## Deployment
 
-## Website content editing
+The staff site deploys to `https://maheshreddy2103.github.io/boston-picks/` from `website/preview-workflow`. Do not deploy staff changes from `main`. The customer site deploys independently to `https://maheshreddy2103.github.io/Boston-customer/` from its `main` branch.
 
-The replaceable portfolio examples, insight drafts and industry capability cards are centrally maintained in `src/data.ts` (`portfolioItems`, `insightItems` and `industryItems`). Each item links to a detail page generated from the same data, so the title, summary, category and image can be updated in one place.
+Set the GitHub Actions repository variable `VITE_API_BASE_URL` in **both** repositories to the verified HTTPS base URL of the existing Render API, without a trailing slash. The URL is not stored in this repository because no verified deployed service URL is available in the checked-in configuration.
 
-## Preview deployment
+The Render service definition in `render.yaml` uses the external existing PostgreSQL connection (`DATABASE_URL`), and configures the two invitation destinations. Configure `DATABASE_URL`, strong administrator credentials, SMTP settings, `FRONTEND_ORIGINS`, and `CONTACT_TO` in Render. Never commit secrets. Use the existing managed database and backup/restore policy; do not create a duplicate production database.
 
-The `website/preview-workflow` branch is connected to the Render preview service through `render.yaml`. Push reviewed changes to this branch to trigger a preview deployment. Merge into `main` only after the preview is checked.
+Build both applications independently:
 
-The current free preview uses temporary SQLite storage at `/tmp/leads.sqlite`. Data on this filesystem can be lost when the service restarts or redeploys. Do not use it for real customer enquiries. Before production, move lead storage to a persistent database or supported persistent disk and configure SMTP credentials and strong admin credentials.
+```powershell
+npm run build
+Set-Location ..\Boston-customer
+npm run build
+```
+
+## Known external dependencies
+
+Live sign-in, invitation delivery, project persistence and support-ticket round trips depend on the existing Render API, its PostgreSQL `DATABASE_URL`, SMTP configuration and the GitHub Actions `VITE_API_BASE_URL` variable. These cannot be confirmed from a local checkout without those services and credentials.

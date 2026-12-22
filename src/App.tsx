@@ -2,7 +2,6 @@ const API_BASE = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/$/, "");
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import {
   ArrowDownRight,
-  BriefcaseBusiness,
   FileText,
   LayoutDashboard,
   Users,
@@ -20,7 +19,14 @@ import {
 import { Link, Route, Routes, useLocation } from "react-router-dom";
 import { pages, productLinks, portfolioItems, insightItems, industryItems, type SitePage } from "./data";
 import { staffDepartments } from "./portalRoles";
-import { CustomerAdminPanel, CustomerPortalPage, StaffTaskAdminPanel, StaffWorkspace } from "./CustomerPortal";
+import {
+  CustomerAdminPanel,
+  ProjectOperationsPanel,
+  StaffAccountPanel,
+  StaffTaskAdminPanel,
+  StaffWorkspace,
+  TicketManagementPanel,
+} from "./CustomerPortal";
 import "./header-account.css";
 
 const imageOptions = {
@@ -115,7 +121,7 @@ function Analytics() {
       const params = new URLSearchParams();
       if (gaId) params.set("ga", gaId);
       if (gtmId) params.set("gtm", gtmId);
-      analyticsScript.src = `/analytics-init.js?${params.toString()}`;
+      analyticsScript.src = `${import.meta.env.BASE_URL}analytics-init.js?${params.toString()}`;
       analyticsScript.async = true;
       document.head.appendChild(analyticsScript);
     }
@@ -127,7 +133,7 @@ function Analytics() {
 function Logo({ light = false }: { light?: boolean }) {
   return (
     <Link className={`brand${light ? " brand-light" : ""}`} to="/" aria-label="Boston Picks home">
-      <img className="brand-mark" src="/boston-picks-mark.png" alt="" aria-hidden="true" />
+      <img className="brand-mark" src={`${import.meta.env.BASE_URL}boston-picks-mark-light.svg`} alt="" aria-hidden="true" />
       <span className="brand-word">
         Boston <span>Picks</span>
       </span>
@@ -180,12 +186,11 @@ function Header() {
           ])}
           <Link to="/our-work">Our work</Link>
           <Link to="/insights">Insights</Link>
-          <Link to="/portal">Portals</Link>
+          <Link to="/portal">Portal</Link>
         </nav>
         <div className="header-account-actions">
-          <Link className="header-login-link" to="/staff/login">Staff login</Link>
-          <Link className="button button-outline header-login-button" to="https://maheshreddy2103.github.io/Boston-customer/">Customer login</Link>
-          <Link className="button button-dark header-cta" to="/contact">Contact us <ArrowUpRight size={16} /></Link>
+          <Link className="button button-outline header-login-button" to="/staff/login">Staff login</Link>
+          <Link className="button button-dark header-cta" to="/staff/activate">Staff signup</Link>
         </div>
         <button
           className="mobile-menu-toggle"
@@ -215,12 +220,10 @@ function Header() {
           <Link to="/insights">Insights</Link>
           <Link to="/partnerships">Partnerships</Link>
           <Link to="/careers">Careers</Link>
-          <Link to="/portal">Staff & client portals</Link>
-          <Link to="/staff/login">Staff login</Link>
-          <Link to="https://maheshreddy2103.github.io/Boston-customer/">Customer login</Link>
+          <Link to="/portal">Staff portal</Link>
           <Link className="mobile-sub-link" to="/staff/login">Staff login</Link>
-          <Link className="mobile-sub-link" to="https://maheshreddy2103.github.io/Boston-customer/">Customer login</Link>
-          <Link className="mobile-contact" to="/contact">Contact our team <ArrowRight size={17} /></Link>
+          <Link className="mobile-sub-link" to="/staff/activate">Staff signup</Link>
+          <Link className="mobile-sub-link" to="/admin">Admin dashboard</Link>
         </nav>
       )}
     </header>
@@ -272,7 +275,7 @@ function Footer() {
           <Link to="/services">Services</Link>
           <Link to="/products">Products</Link>
           <Link to="/industries">Industries</Link>
-          <Link to="/portal">Staff & client portals</Link>
+          <Link to="/portal">Staff portal</Link>
           <Link to="/admin">Business dashboard</Link>
         </div>
         <div className="footer-column">
@@ -1059,7 +1062,7 @@ function LeadsAdminPage() {
           <div><Eyebrow>Business enquiries</Eyebrow><h1>Project leads</h1><p>Review and update submissions from your website contact form.</p></div>
           <div className="lead-count"><strong>{total}</strong><span>total enquiries</span></div>
         </section>
-        <div className="admin-notice"><Check size={17} /> Enquiries are stored in the local database and automatically removed after {retentionDays} days.</div>
+        <div className="admin-notice"><Check size={17} /> Enquiries are stored in the shared PostgreSQL database and automatically removed after {retentionDays} days.</div>
         {error && <p className="admin-error" role="alert">{error}</p>}
         {leads.length === 0 && !loading ? (
           <div className="admin-empty"><strong>No enquiries yet</strong><p>New website submissions will appear here.</p></div>
@@ -1097,52 +1100,151 @@ function LeadsAdminPage() {
 
 
 function StaffPortalPage() {
-  const location=useLocation();
-  const [email,setEmail]=useState("");
-  const [password,setPassword]=useState("");
-  const [confirm,setConfirm]=useState("");
-  const [token,setToken]=useState(new URLSearchParams(location.search).get("token")||"");
-  const [staff,setStaff]=useState<{name:string;email:string;jobTitle:string;departmentId:string;roleId:string;permissions:string[]}|null>(null);
-  const [error,setError]=useState("");
-  const [notice,setNotice]=useState("");
-  const [loading,setLoading]=useState(false);
-  const activating=location.pathname==="/staff/activate";
-  async function submit(event:FormEvent<HTMLFormElement>) {
-    event.preventDefault();setError("");setNotice("");setLoading(true);
+  const location = useLocation();
+  const [loginEmail, setLoginEmail] = useState("");
+  const [loginPassword, setLoginPassword] = useState("");
+  const [loginError, setLoginError] = useState("");
+  const [loginNotice, setLoginNotice] = useState("");
+  const [loginLoading, setLoginLoading] = useState(false);
+
+  const [token, setToken] = useState(new URLSearchParams(location.search).get("token") || "");
+  const [signupPassword, setSignupPassword] = useState("");
+  const [signupConfirm, setSignupConfirm] = useState("");
+  const [signupError, setSignupError] = useState("");
+  const [signupNotice, setSignupNotice] = useState("");
+  const [signupLoading, setSignupLoading] = useState(false);
+
+  const [staff, setStaff] = useState<{
+    name: string;
+    email: string;
+    jobTitle: string;
+    departmentId: string;
+    roleId: string;
+    permissions: string[];
+  } | null>(null);
+
+  const activating = location.pathname === "/staff/activate";
+
+  useEffect(() => {
+    const queryToken = new URLSearchParams(location.search).get("token");
+    if (queryToken) setToken(queryToken);
+  }, [location.search]);
+
+  useEffect(() => {
+    if (activating) return;
+    let active = true;
+    fetch(API_BASE + "/api/staff/auth/me", { credentials: "include" })
+      .then(async (response) => {
+        if (response.status === 401) return;
+        const payload = await readApiJson<{ message?: string; staff?: typeof staff }>(response);
+        if (!response.ok || !payload.staff) throw new Error(payload.message || "Unable to restore staff session.");
+        if (active) setStaff(payload.staff);
+      })
+      .catch((reason) => {
+        if (active) setLoginError(reason instanceof Error ? reason.message : "Unable to restore staff session.");
+      });
+    return () => { active = false; };
+  }, [activating]);
+
+  async function submitLogin(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setLoginError("");
+    setLoginNotice("");
+    setLoginLoading(true);
     try {
-      if(activating) {
-        if(password!==confirm) throw new Error("The passwords do not match.");
-        const response=await fetch(API_BASE + "/api/staff/auth/activate",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({token,password})});
-        const payload=await readApiJson<{message?:string}>(response);
-        if(!response.ok) throw new Error(payload.message||"Account activation failed.");
-        setNotice(payload.message||"Account activated.");setPassword("");setConfirm("");
-      } else {
-        const response=await fetch(API_BASE + "/api/staff/auth/login",{method:"POST",credentials:"include",headers:{"Content-Type":"application/json"},body:JSON.stringify({email,password})});
-        const payload=await readApiJson<{message?:string;staff?:typeof staff}>(response);
-        if(!response.ok||!payload.staff) throw new Error(payload.message||"Staff sign-in failed.");
-        setStaff(payload.staff);setPassword("");
-      }
-    } catch(reason) {setError(reason instanceof Error?reason.message:"Unable to complete the request.");}
-    finally {setLoading(false);}
+      const response = await fetch(API_BASE + "/api/staff/auth/login", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: loginEmail, password: loginPassword }),
+      });
+      const payload = await readApiJson<{ message?: string; staff?: typeof staff }>(response);
+      if (!response.ok || !payload.staff) throw new Error(payload.message || "Staff sign-in failed.");
+      setStaff(payload.staff);
+      setLoginPassword("");
+    } catch (reason) {
+      setLoginError(reason instanceof Error ? reason.message : "Unable to sign in.");
+    } finally {
+      setLoginLoading(false);
+    }
   }
+
+  async function submitSignup(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setSignupError("");
+    setSignupNotice("");
+    if (signupPassword !== signupConfirm) {
+      setSignupError("The passwords do not match.");
+      return;
+    }
+    setSignupLoading(true);
+    try {
+      const response = await fetch(API_BASE + "/api/staff/auth/activate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token, password: signupPassword }),
+      });
+      const payload = await readApiJson<{ message?: string }>(response);
+      if (!response.ok) throw new Error(payload.message || "Account activation failed.");
+      setSignupNotice(payload.message || "Account activated. You can now sign in.");
+      setToken("");
+      setSignupPassword("");
+      setSignupConfirm("");
+    } catch (reason) {
+      setSignupError(reason instanceof Error ? reason.message : "Unable to activate account.");
+    } finally {
+      setSignupLoading(false);
+    }
+  }
+
   async function signOut() {
-    await fetch(API_BASE + "/api/staff/auth/logout",{method:"POST",credentials:"include"});
-    setStaff(null);setEmail("");setNotice("You have signed out.");
+    await fetch(API_BASE + "/api/staff/auth/logout", { method: "POST", credentials: "include" });
+    setStaff(null);
+    setLoginEmail("");
+    setLoginNotice("You have signed out.");
   }
-  if(staff) return <StaffWorkspace staff={staff} onSignOut={()=>void signOut()} />;
-  return <main className="portal-access page-width">
-    <section className="admin-login">
-      <div className="admin-logo"><Logo /></div><Eyebrow>{activating?"Secure account setup":"Employee access"}</Eyebrow>
-      <h1>{activating?"Activate your staff account":"Staff sign in"}</h1>
-      <p>{activating?"Create a private password to activate the invitation sent to your work email.":"Use the work email and password created from your organisation invitation."}</p>
-      <form className="admin-login-form" onSubmit={submit}>
-        {activating?<><label>Invitation token<input required value={token} onChange={(event)=>setToken(event.target.value)} /></label><label>Create password<input required type="password" minLength={14} maxLength={200} autoComplete="new-password" value={password} onChange={(event)=>setPassword(event.target.value)} /></label><label>Confirm password<input required type="password" minLength={14} maxLength={200} autoComplete="new-password" value={confirm} onChange={(event)=>setConfirm(event.target.value)} /></label></>:<><label>Work email<input required type="email" autoComplete="username" value={email} onChange={(event)=>setEmail(event.target.value)} /></label><label>Password<input required type="password" autoComplete="current-password" value={password} onChange={(event)=>setPassword(event.target.value)} /></label></>}
-        <button className="button button-dark" disabled={loading}>{loading?(activating?"Activating…":"Signing in…"):(activating?"Activate account":"Sign in")} <ArrowRight size={16}/></button>
-      </form>
-      {error&&<p className="admin-error" role="alert">{error}</p>}{notice&&<p className="admin-success" role="status">{notice}</p>}
-      <p className="admin-security-note">Staff access is invitation-only. Passwords must contain at least 14 characters.</p>
-    </section>
-  </main>;
+
+  if (staff) return <StaffWorkspace staff={staff} onSignOut={() => void signOut()} />;
+
+  return (
+    <main className="portal-access page-width">
+      <div className="staff-auth-header">
+        <div className="admin-logo"><Logo /></div>
+        <Eyebrow>Staff portal</Eyebrow>
+        <h1>Access your staff workspace.</h1>
+        <p>Sign in to an existing staff account, or activate your new account using your administrator invitation token.</p>
+      </div>
+      <div className="staff-auth-grid">
+        <section className={`admin-login staff-auth-card${!activating ? " staff-auth-active" : ""}`} id="staff-signin">
+          <Eyebrow>Existing staff</Eyebrow>
+          <h2>Staff sign in</h2>
+          <p>Use your work email and password to open your workspace.</p>
+          <form className="admin-login-form" onSubmit={submitLogin}>
+            <label>Work email<input required type="email" autoComplete="username" value={loginEmail} onChange={(event) => setLoginEmail(event.target.value)} /></label>
+            <label>Password<input required type="password" autoComplete="current-password" value={loginPassword} onChange={(event) => setLoginPassword(event.target.value)} /></label>
+            <button className="button button-dark" disabled={loginLoading}>{loginLoading ? "Signing in…" : "Sign in"} <ArrowRight size={16} /></button>
+          </form>
+          {loginError && <p className="admin-error" role="alert">{loginError}</p>}
+          {loginNotice && <p className="admin-success" role="status">{loginNotice}</p>}
+        </section>
+
+        <section className={`admin-login staff-auth-card${activating ? " staff-auth-active" : ""}`} id="staff-signup">
+          <Eyebrow>New staff account</Eyebrow>
+          <h2>Staff sign up</h2>
+          <p>Paste your invitation token and create a password to activate your account.</p>
+          <form className="admin-login-form" onSubmit={submitSignup}>
+            <label>Invitation token<input required value={token} onChange={(event) => setToken(event.target.value)} /></label>
+            <label>Create password<input required type="password" minLength={14} maxLength={200} autoComplete="new-password" value={signupPassword} onChange={(event) => setSignupPassword(event.target.value)} /></label>
+            <label>Confirm password<input required type="password" minLength={14} maxLength={200} autoComplete="new-password" value={signupConfirm} onChange={(event) => setSignupConfirm(event.target.value)} /></label>
+            <button className="button button-dark" disabled={signupLoading}>{signupLoading ? "Activating…" : "Sign up & activate"} <ArrowRight size={16} /></button>
+          </form>
+          {signupError && <p className="admin-error" role="alert">{signupError}</p>}
+          {signupNotice && <p className="admin-success" role="status">{signupNotice}</p>}
+          <p className="admin-security-note">Staff sign-up requires an administrator invitation token. Passwords must contain at least 14 characters.</p>
+        </section>
+      </div>
+    </main>
+  );
 }
 
 function PortalAccessPage() {
@@ -1150,12 +1252,13 @@ function PortalAccessPage() {
     <>
       <Seo />
       <main className="portal-access page-width">
-        <div className="portal-access-heading"><Eyebrow>Secure workspace</Eyebrow><h1>One company. Connected teams.</h1><p>Choose the workspace that matches your role. Access is restricted to accounts provisioned by the organisation.</p></div>
-        <div className="portal-choice-grid">
-          <article className="portal-choice"><span className="portal-choice-icon"><Users size={25} /></span><small>FOR EMPLOYEES & DELIVERY TEAMS</small><h2>Staff workspace</h2><p>Department work queues, assigned projects, tasks, timesheets, leave and team coordination.</p><Link className="button button-dark" to="/staff/login">Staff sign in <ArrowRight size={15}/></Link><span className="portal-coming">Invitation-only access</span></article>
-          <article className="portal-choice"><span className="portal-choice-icon"><BriefcaseBusiness size={25} /></span><small>FOR CUSTOMERS & PARTNERS</small><h2>Client workspace</h2><p>Project milestones, requirements, approvals, shared files and communication with the delivery team.</p><Link className="button button-dark" to="https://maheshreddy2103.github.io/Boston-customer/">Customer sign in <ArrowRight size={15}/></Link><span className="portal-coming">Invitation-only access</span></article>
+        <div className="portal-access-heading"><Eyebrow>Internal workspace</Eyebrow><h1>One company. Connected teams.</h1><p>Choose an option below to access the internal Boston Picks workspace. Access is restricted to accounts provisioned by the administrator.</p></div>
+        <div className="portal-choice-grid portal-choice-grid-three">
+          <article className="portal-choice"><span className="portal-choice-icon"><Users size={25} /></span><small>EXISTING STAFF</small><h2>Staff sign in</h2><p>Access assigned projects, milestones, tasks and support queues using your work email and password.</p><Link className="button button-dark" to="/staff/login">Sign in <ArrowRight size={15}/></Link><span className="portal-coming">Active staff accounts</span></article>
+          <article className="portal-choice"><span className="portal-choice-icon"><Users size={25} /></span><small>NEW STAFF MEMBER</small><h2>Staff sign up</h2><p>Activate your new staff account and set your password using the invitation token sent by your administrator.</p><Link className="button button-outline" to="/staff/activate">Sign up / Activate <ArrowRight size={15}/></Link><span className="portal-coming">Invitation token required</span></article>
+          <article className="portal-choice"><span className="portal-choice-icon"><LayoutDashboard size={25} /></span><small>FOR ADMINISTRATORS</small><h2>Admin dashboard</h2><p>Manage leads, staff accounts, customer records, projects, milestones, updates and support tickets.</p><Link className="button button-dark" to="/admin">Admin sign in <ArrowRight size={15}/></Link><span className="portal-coming">Restricted access</span></article>
         </div>
-        <p className="portal-security-note">Access is invitation-only. Staff and customers receive account activation links from the Boston Picks team; public self-registration is disabled.</p>
+        <p className="portal-security-note">Internal access is invitation-only. Staff accounts receive activation tokens from the administrator; public self-registration is disabled.</p>
       </main>
     </>
   );
@@ -1215,7 +1318,7 @@ function StaffManagementPanel() {
     </section>
     <section className="business-panel">
       <h2>Add a staff member</h2>
-      <p>Create an internal staff directory record and assign a department and job role. This does not yet send an invitation or create portal login credentials.</p>
+      <p>Create an internal staff record, then send an invitation from the directory to enable secure portal access.</p>
       <form className="business-staff-form" onSubmit={addMember}>
         <label>Full name<input required minLength={2} maxLength={120} value={name} onChange={(event)=>setName(event.target.value)} /></label>
         <label>Work email<input required type="email" maxLength={254} value={email} onChange={(event)=>setEmail(event.target.value)} /></label>
@@ -1237,6 +1340,28 @@ function BusinessDashboardPage() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [active, setActive] = useState("overview");
+
+  useEffect(() => {
+    let mounted = true;
+    fetch(API_BASE + "/api/auth/me", { credentials: "include" })
+      .then(async (sessionResponse) => {
+        if (sessionResponse.status === 401) return;
+        const session = await readApiJson<{ message?: string; user?: { username?: string } }>(sessionResponse);
+        if (!sessionResponse.ok) throw new Error(session.message || "Unable to restore administrator session.");
+        const leadsResponse = await fetch(API_BASE + "/api/admin/leads?limit=100&offset=0", { credentials: "include" });
+        const payload = await readApiJson<{ message?: string; leads?: Lead[] }>(leadsResponse);
+        if (!leadsResponse.ok) throw new Error(payload.message || "Unable to load dashboard.");
+        if (mounted) {
+          setLeads(payload.leads || []);
+          setUsername(session.user?.username || "");
+          setAuthorization("session");
+        }
+      })
+      .catch((reason) => {
+        if (mounted) setError(reason instanceof Error ? reason.message : "Unable to restore administrator session.");
+      });
+    return () => { mounted = false; };
+  }, []);
 
   async function signIn(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -1267,16 +1392,18 @@ function BusinessDashboardPage() {
 
   return (
     <main className="business-admin-shell">
-      <aside className="business-sidebar"><Logo /><span className="business-sidebar-label">BUSINESS CONTROL</span>{[["overview","Overview"],["leads","Lead management"],["analytics","Business analytics"],["content","Content management"],["people","Staff & roles"],["tasks","Staff tasks"],["customers","Customer accounts"],["projects","Projects"]].map(([id,label]) => <button key={id} className={active===id?"active":""} onClick={() => setActive(id)}>{label}</button>)}<button className="business-signout" onClick={async () => {await fetch(API_BASE + "/api/auth/logout", {method:"POST",credentials:"include"});setAuthorization("");setLeads([]);setUsername("");setActive("overview");}}>Sign out</button></aside>
+      <aside className="business-sidebar"><Logo /><span className="business-sidebar-label">BUSINESS CONTROL</span>{[["overview","Overview"],["leads","Lead management"],["analytics","Business analytics"],["content","Content management"],["people","Staff & roles"],["tasks","Staff tasks"],["customers","Customer accounts"],["projects","Projects"],["tickets","Support tickets"],["account","Account"]].map(([id,label]) => <button key={id} className={active===id?"active":""} onClick={() => setActive(id)}>{label}</button>)}<button className="business-signout" onClick={async () => {await fetch(API_BASE + "/api/auth/logout", {method:"POST",credentials:"include"});setAuthorization("");setLeads([]);setUsername("");setActive("overview");}}>Sign out</button></aside>
       <section className="business-admin-main">
-        <div className="business-admin-top"><div><Eyebrow>Boston Picks · Administration</Eyebrow><h1>{active === "overview" ? "Business overview" : active === "leads" ? "Lead management" : active === "analytics" ? "Business analytics" : active === "content" ? "Content management" : active === "people" ? "People & permissions" : active === "customers" ? "Customer accounts" : active === "tasks" ? "Staff task assignments" : "Project operations"}</h1><p>Live website enquiry data · latest 100 records</p></div><span className="business-live-label">Connected to enquiry API</span></div>
+        <div className="business-admin-top"><div><Eyebrow>Boston Picks · Administration</Eyebrow><h1>{active === "overview" ? "Business overview" : active === "leads" ? "Lead management" : active === "analytics" ? "Business analytics" : active === "content" ? "Content management" : active === "people" ? "People & permissions" : active === "customers" ? "Customer accounts" : active === "tasks" ? "Staff task assignments" : active === "tickets" ? "Support tickets" : active === "account" ? "Account & security" : "Project operations"}</h1><p>Shared Boston Picks PostgreSQL workspace · latest 100 enquiries</p></div><span className="business-live-label">Connected to shared API</span></div>
         {active === "overview" || active === "analytics" ? <><div className="business-kpi-grid">{[["Total leads",counts.total],["New enquiries",counts.new],["In progress",counts.active],["Closed",counts.closed]].map(([label,value])=><article className="business-kpi" key={label}><span>{label}</span><strong>{value}</strong><small>From website enquiries</small></article>)}</div><div className="business-panel"><h2>Enquiries by service</h2>{solutions.length ? solutions.map((item)=><div className="business-bar-row" key={item.solution}><span>{item.solution}</span><div><i style={{width:`${Math.max(4,item.count/Math.max(1,counts.total)*100)}%`}} /></div><b>{item.count}</b></div>) : <p>No enquiry data yet. New contact-form submissions will appear here.</p>}</div><div className="business-panel"><h2>Recent activity</h2>{leads.slice(0,6).map((lead)=><div className="business-activity" key={lead.id}><div><strong>{lead.name}</strong><span>{lead.organisation} · {lead.solution}</span></div><small>{lead.status}</small></div>)}{!leads.length && <p>There are no enquiries to report yet.</p>}</div></> : null}
         {active === "leads" ? <div className="business-panel"><div className="business-panel-heading"><h2>Website enquiries</h2><span>{counts.total} loaded</span></div>{leads.map((lead)=><article className="business-lead-row" key={lead.id}><div><small>{lead.category} · {lead.solution}</small><h3>{lead.name} — {lead.organisation}</h3><p>{lead.email} · {lead.phone}</p><p>{lead.message}</p></div><span className={`lead-pill lead-${lead.status}`}>{lead.status}</span></article>)}{!leads.length && <p>No leads received yet.</p>}</div> : null}
         {active === "content" ? <div className="business-panel"><h2>Website content studio</h2><p>Content management is planned for editable pages, service descriptions, portfolio entries, blog posts, FAQs, SEO metadata and publishing approvals.</p><div className="business-feature-list"><span><FileText size={18}/> Page and landing-page editor</span><span><FileText size={18}/> Blog and insights publishing</span><span><FileText size={18}/> Portfolio and case-study library</span><span><FileText size={18}/> Media library and SEO fields</span><span><FileText size={18}/> Draft, review and publish workflow</span></div><p className="business-module-state">Not connected yet — this section is a planned module, not a live CMS. No content is being falsely shown as saved or published.</p></div> : null}
         {active === "people" ? <StaffManagementPanel /> : null}
         {active === "customers" ? <CustomerAdminPanel /> : null}
         {active === "tasks" ? <StaffTaskAdminPanel /> : null}
-        {active === "projects" ? <div className="business-panel"><h2>Project delivery workspace</h2><p>Project records, milestones, task assignments, client visibility and delivery reporting are the next implementation milestone.</p><p className="business-module-state">Project workflows are not live yet.</p></div> : null}
+        {active === "projects" ? <ProjectOperationsPanel /> : null}
+        {active === "tickets" ? <TicketManagementPanel /> : null}
+        {active === "account" ? <StaffAccountPanel endpoint="/api/auth/password" accountName={username} /> : null}
         <div className="business-admin-footer"><span><LayoutDashboard size={15}/> Admin preview</span><span>Showing up to 100 enquiries</span></div>
       </section>
     </main>
@@ -1345,7 +1472,6 @@ function RoutedPage() {
   if (location.pathname === "/admin/leads") return <LeadsAdminPage />;
   if (location.pathname === "/admin") return <BusinessDashboardPage />;
   if (location.pathname === "/portal") return <PortalAccessPage />;
-  if (location.pathname === "/client/login" || location.pathname === "/client/activate") return <CustomerPortalPage />;
   if (location.pathname === "/staff/login" || location.pathname === "/staff/activate") return <StaffPortalPage />;
   if (location.pathname === "/contact") return <ContactPage />;
   if (location.pathname === "/products") return <ProductIndex />;
@@ -1355,7 +1481,7 @@ function RoutedPage() {
 
 export default function App() {
   const { pathname } = useLocation();
-  const isAdmin = pathname.startsWith("/admin") || pathname.startsWith("/staff") || pathname.startsWith("/client") || pathname === "/portal";
+  const isAdmin = pathname.startsWith("/admin") || pathname.startsWith("/staff") || pathname === "/portal";
 
   return (
     <>

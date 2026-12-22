@@ -251,14 +251,14 @@ app.use(helmet({
 const allowedOrigins = new Set(
   (process.env.FRONTEND_ORIGINS || "")
     .split(",")
-    .map((origin) => origin.trim().replace(/\\/$/, ""))
+    .map((origin) => origin.trim().replace(/\/$/, ""))
     .filter(Boolean),
 );
 
 // Credentialed CORS is restricted to the exact GitHub Pages origins configured in Render.
 // Origin validation also protects state-changing requests from cross-site request forgery.
 app.use((req, res, next) => {
-  const origin = (req.headers.origin || "").replace(/\\/$/, "");
+  const origin = (req.headers.origin || "").replace(/\/$/, "");
   if (origin) {
     if (!allowedOrigins.has(origin)) {
       return res.status(403).json({ message: "This website is not authorised to access the Boston Picks API." });
@@ -341,6 +341,16 @@ function requireStaffPermission(permission) {
   };
 }
 
+function requireStaffAnyPermission(permissions) {
+  return (req, res, next) => {
+    const granted = req.staffPermissions || [];
+    if (!granted.includes("*") && !permissions.some((permission) => granted.includes(permission))) {
+      return res.status(403).json({ message: "Your role does not have permission to access this resource." });
+    }
+    return next();
+  };
+}
+
 async function bootstrapAdmin() {
   const username = (process.env.ADMIN_USERNAME || "").trim();
   const password = process.env.ADMIN_PASSWORD || "";
@@ -373,6 +383,17 @@ async function pruneExpiredLeads() {
   const cutoff = new Date(Date.now() - retentionDays * 24 * 60 * 60 * 1000).toISOString();
   await pool.query("DELETE FROM leads WHERE created_at < $1", [cutoff]);
 }
+
+// Health check
+app.get("/api/health", async (_req, res) => {
+  try {
+    await pool.query("SELECT 1");
+    return res.json({ status: "ok", database: "connected" });
+  } catch (error) {
+    console.error("Health check database error:", error);
+    return res.status(503).json({ status: "error", database: "disconnected" });
+  }
+});
 
 // Admin authentication
 app.post("/api/auth/login", adminAuthLimiter, async (req, res, next) => {
@@ -449,6 +470,46 @@ app.get("/api/auth/me", async (req, res, next) => {
   }
 });
 
+app.post("/api/auth/password", requireAdmin, async (req, res, next) => {
+  try {
+    const parsed = z.object({
+      currentPassword: z.string().min(1).max(200),
+      newPassword: z.string().min(14).max(200),
+    }).safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ message: "Enter your current password and a new password of at least 14 characters." });
+    }
+
+    const result = await pool.query(
+      "SELECT password_hash,password_salt FROM admin_users WHERE id=$1",
+      [req.adminUserId],
+    );
+    const user = result.rows[0];
+    if (!user) return res.status(401).json({ message: "Administrator account not found." });
+
+    const supplied = Buffer.from(passwordDigest(parsed.data.currentPassword, user.password_salt), "hex");
+    const expected = Buffer.from(user.password_hash, "hex");
+    if (supplied.length !== expected.length || !crypto.timingSafeEqual(supplied, expected)) {
+      return res.status(401).json({ message: "Current password is incorrect." });
+    }
+
+    const salt = crypto.randomBytes(16).toString("hex");
+    const now = new Date().toISOString();
+    const token = readCookie(req, sessionCookieName);
+    await pool.query(
+      "UPDATE admin_users SET password_hash=$1,password_salt=$2,updated_at=$3 WHERE id=$4",
+      [passwordDigest(parsed.data.newPassword, salt), salt, now, req.adminUserId],
+    );
+    await pool.query(
+      "DELETE FROM admin_sessions WHERE user_id=$1 AND token_hash<>$2",
+      [req.adminUserId, hashToken(token)],
+    );
+    return res.json({ message: "Password updated. Other active sessions have been signed out." });
+  } catch (error) {
+    return next(error);
+  }
+});
+
 // Staff invitations and authentication
 app.post("/api/admin/staff/:id/invite", requireAdmin, async (req, res, next) => {
   try {
@@ -473,9 +534,9 @@ app.post("/api/admin/staff/:id/invite", requireAdmin, async (req, res, next) => 
       return res.status(503).json({ message: "Staff invitations require SMTP settings to be configured." });
     }
 
-    const base = (process.env.PUBLIC_APP_URL || "").replace(/\/$/, "");
+    const base = (process.env.STAFF_APP_URL || "").replace(/\/$/, "");
     if (!base) {
-      return res.status(503).json({ message: "Set PUBLIC_APP_URL to the deployed website URL before sending staff invitations." });
+      return res.status(503).json({ message: "Set STAFF_APP_URL to the deployed staff website URL before sending staff invitations." });
     }
 
     const token = crypto.randomBytes(32).toString("base64url");
@@ -627,18 +688,20 @@ app.get("/api/staff/workspace", requireStaff, (req, res) => {
     permissions: req.staffPermissions,
     availableModules: [
       { id: "overview", label: "My workspace", permission: null },
-      { id: "projects", label: "Projects", permission: "projects.read" },
-      { id: "tasks", label: "Assigned tasks", permission: "tasks.assign" },
+      { id: "projects", label: "Projects", permission: ["projects.read", "projects.manage", "projects.assign", "client.projects.read", "milestones.manage"] },
+      { id: "tasks", label: "Assigned tasks", permission: null },
+      { id: "support", label: "Customer support", permission: ["tickets.manage", "support.manage"] },
       { id: "staff", label: "People directory", permission: "staff.read" },
       { id: "analytics", label: "Reports & analytics", permission: "reports.read" },
       { id: "content", label: "Content workspace", permission: "content.edit" },
       { id: "creative", label: "Creative workspace", permission: "creative.overview" },
       { id: "finance", label: "Finance", permission: "finance.overview" },
-    ].filter((module) =>
-      !module.permission ||
-      req.staffPermissions.includes("*") ||
-      req.staffPermissions.includes(module.permission)
-    ),
+      { id: "account", label: "Account & security", permission: null },
+    ].filter((module) => {
+      if (!module.permission || req.staffPermissions.includes("*")) return true;
+      const required = Array.isArray(module.permission) ? module.permission : [module.permission];
+      return required.some((permission) => req.staffPermissions.includes(permission));
+    }),
   });
 });
 
@@ -654,6 +717,48 @@ app.post("/api/staff/auth/logout", async (req, res, next) => {
     }
     res.setHeader("Set-Cookie", clearCookie(staffSessionCookieName));
     return res.json({ message: "Signed out." });
+  } catch (error) {
+    return next(error);
+  }
+});
+
+app.post("/api/staff/auth/password", requireStaff, async (req, res, next) => {
+  try {
+    const parsed = z.object({
+      currentPassword: z.string().min(1).max(200),
+      newPassword: z.string().min(14).max(200),
+    }).safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ message: "Enter your current password and a new password of at least 14 characters." });
+    }
+
+    const result = await pool.query(
+      "SELECT password_hash,password_salt FROM staff_accounts WHERE staff_id=$1",
+      [req.staff.id],
+    );
+    const account = result.rows[0];
+    if (!account?.password_hash || !account.password_salt) {
+      return res.status(401).json({ message: "Staff account is not activated." });
+    }
+
+    const supplied = Buffer.from(passwordDigest(parsed.data.currentPassword, account.password_salt), "hex");
+    const expected = Buffer.from(account.password_hash, "hex");
+    if (supplied.length !== expected.length || !crypto.timingSafeEqual(supplied, expected)) {
+      return res.status(401).json({ message: "Current password is incorrect." });
+    }
+
+    const salt = crypto.randomBytes(16).toString("hex");
+    const now = new Date().toISOString();
+    const token = readCookie(req, staffSessionCookieName);
+    await pool.query(
+      "UPDATE staff_accounts SET password_hash=$1,password_salt=$2,updated_at=$3 WHERE staff_id=$4",
+      [passwordDigest(parsed.data.newPassword, salt), salt, now, req.staff.id],
+    );
+    await pool.query(
+      "DELETE FROM staff_sessions WHERE staff_id=$1 AND token_hash<>$2",
+      [req.staff.id, hashToken(token)],
+    );
+    return res.json({ message: "Password updated. Other active sessions have been signed out." });
   } catch (error) {
     return next(error);
   }
@@ -739,6 +844,10 @@ app.patch("/api/admin/staff/:id/status", requireAdmin, async (req, res, next) =>
     `, [parsed.data.status, new Date().toISOString(), id]);
 
     if (!result.rows.length) return res.status(404).json({ message: "Staff record not found." });
+
+    if (parsed.data.status === "inactive") {
+      await pool.query("DELETE FROM staff_sessions WHERE staff_id=$1", [id]);
+    }
 
     return res.json({ message: "Staff status updated." });
   } catch (error) {
@@ -908,7 +1017,7 @@ app.patch("/api/admin/leads/:id", adminAuthLimiter, requireAdmin, async (req, re
 });
 
 // Customer account, invitation and project portal routes
-registerCustomerRoutes(app, pool);
+registerCustomerRoutes(app, pool, { requireStaff, requireStaffAnyPermission });
 
 // Error handling
 app.use((error, _req, res, _next) => {

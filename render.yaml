@@ -23,8 +23,10 @@ services:
         sync: false
       - key: FRONTEND_ORIGINS
         value: https://maheshreddy2103.github.io
-      - key: PUBLIC_APP_URL
+      - key: CUSTOMER_APP_URL
         value: https://maheshreddy2103.github.io/Boston-customer
+      - key: STAFF_APP_URL
+        value: https://maheshreddy2103.github.io/boston-picks
       - key: LEAD_RETENTION_DAYS
         value: 180
       - key: SMTP_HOST
@@ -36,4 +38,6 @@ services:
       - key: SMTP_PASS
         sync: false
       - key: CONTACT_FROM
+        sync: false
+      - key: CONTACT_TO
         sync: false

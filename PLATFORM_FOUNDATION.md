@@ -1,32 +1,30 @@
 # Boston Picks platform foundation
 
-## Current preview foundation
+## Application boundaries
 
-- Public website enquiry forms save leads to SQLite.
-- The administrator account is provisioned on first server start from `ADMIN_USERNAME` and `ADMIN_PASSWORD` environment variables.
-- The password is stored as a scrypt-derived hash with a per-account random salt.
-- Sign-in creates a random opaque session token; only its SHA-256 hash is stored.
-- Session cookies are HttpOnly, SameSite=Strict, and Secure in production.
-- Admin lead endpoints require a valid, unexpired session. Basic Authentication has been removed.
-- Staff directory records, invitation-only staff account activation, staff sign-in, hashed sessions, and role-based workspace module filtering are implemented in the preview branch.
-- Client accounts, client invitations, project workflows, and CMS publishing are not yet implemented.
-- Staff invitation delivery requires SMTP settings and PUBLIC_APP_URL in the deployment environment.
+- `boston-picks` is the independent staff/admin website and shared Node API.
+- `Boston-customer` is the independent customer-facing website.
+- Both frontends call the same API. `server/db.cjs` connects to the configured existing PostgreSQL database through `DATABASE_URL`; no second backend or customer database is provisioned.
 
-## Required preview environment variables
+## Implemented API workflows
 
-Set `ADMIN_USERNAME` and a unique `ADMIN_PASSWORD` with at least 14 characters in the Render service environment. The first start creates the administrator account if it does not already exist. Changing the environment password does not reset an existing account.
+- PostgreSQL schema initialization for leads, admin accounts/sessions, staff directory/accounts/sessions/tasks, customers/accounts/sessions, projects, milestones, customer-visible project updates, support tickets and ticket messages.
+- Salted scrypt password hashes, random opaque session tokens stored as SHA-256 hashes, eight-hour HttpOnly sessions, invitation tokens stored as hashes and expiring after 24 hours.
+- Admin-protected staff/customer management, invitation sending, project creation, milestone management, project updates, support-ticket management and staff task assignment.
+- Staff API permissions are resolved server-side from the activated staff role. Project operations and ticket actions require relevant permissions; task updates are limited to the authenticated staff member's own tasks.
+- Customer endpoints filter all project, milestone, update, ticket and ticket-message data by the authenticated customer ID.
+- Credentialed CORS accepts exact origins from `FRONTEND_ORIGINS`; production session cookies are `Secure; SameSite=None` for the separate GitHub Pages frontends.
 
-## Storage limitation
+## Required configuration
 
-The preview currently uses SQLite at `/tmp/leads.sqlite`. Render's free filesystem is ephemeral. This is acceptable only for a disposable preview and must not be used for real customer or employee records.
+The shared Render service needs the existing `DATABASE_URL`, a strong `ADMIN_USERNAME` and `ADMIN_PASSWORD`, SMTP settings, `CONTACT_TO`, and exact allowed frontend origins. It also needs `STAFF_APP_URL` and `CUSTOMER_APP_URL` so staff and customer invitations go to the right independent apps.
 
-Before production, provision managed PostgreSQL and migrate leads, accounts, sessions, projects, tasks, CMS content, and audit records to it. Also configure automated backups, retention, access controls, and a tested restore process. Do not collect sensitive business records on the free preview service.
+Each GitHub Pages repository needs the Actions variable `VITE_API_BASE_URL` set to the verified existing Render API base URL. That URL is intentionally not guessed or checked in.
 
-## Next implementation milestones
+## Limitations and verification status
 
-1. Persistent PostgreSQL adapter and migration.
-2. Staff permission enforcement on each operational API and a full staff dashboard.
-3. Client invitations, account activation and organisation-scoped access.
-4. CRM ownership, follow-ups, pipeline and reporting.
-5. Project/task/milestone and client collaboration modules.
-6. CMS with draft/review/publish controls and media storage.
+- Schema creation is idempotent on startup, but this branch does not include a versioned migration framework.
+- Database backups, retention policy validation, service health, invitation email delivery, live authentication and cross-browser cookie behavior require access to the actual hosted database, Render service and SMTP provider.
+- Ticket replies are available in the customer portal history. Notifications are email-based only where configured; no separate in-app notification delivery service is present.
+- The content-management tab is explicitly a planned placeholder and does not claim to save or publish content.
+- Production readiness depends on external service configuration and successful deployment checks; local builds alone do not verify those services.

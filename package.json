@@ -7,10 +7,12 @@
     "node": ">=22.13.0"
   },
   "scripts": {
-    "dev": "concurrently -k -n web,api -c cyan,green \"vite\" \"node server/index.cjs\"",
+    "dev": "concurrently -n web,api -c cyan,green \"vite\" \"node server/index.cjs\"",
+    "dev:web": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
-    "start": "node server/index.cjs"
+    "start": "node server/index.cjs",
+    "seed:demo": "node server/seed-demo.cjs"
   },
   "dependencies": {
     "dotenv": "^18.0.10",

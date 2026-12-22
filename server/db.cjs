@@ -2,7 +2,7 @@
 const { Pool } = require("pg");
 
 if (!process.env.DATABASE_URL) {
-  throw new Error("DATABASE_URL is missing. Configure it in your environment.");
+  throw new Error("DATABASE_URL is missing. Set it in the existing shared PostgreSQL configuration in .env (copy .env.example) or in the Render environment.");
 }
 
 const pool = new Pool({
