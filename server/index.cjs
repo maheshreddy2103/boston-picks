@@ -41,7 +41,92 @@ database.exec(`
     created_at TEXT NOT NULL
   );
   CREATE INDEX IF NOT EXISTS leads_created_at_idx ON leads(created_at DESC);
+
+  CREATE TABLE IF NOT EXISTS admin_users (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    username TEXT NOT NULL UNIQUE,
+    password_hash TEXT NOT NULL,
+    password_salt TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS admin_sessions (
+    token_hash TEXT PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES admin_users(id) ON DELETE CASCADE,
+    expires_at TEXT NOT NULL,
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS admin_sessions_expiry_idx ON admin_sessions(expires_at);
 `);
+
+
+const sessionCookieName = "bp_admin_session";
+const sessionDurationMs = 8 *  60 * 60 * 1000;
+const hashToken = (token) => crypto.createHash("sha256").update(token).digest("hex");
+const passwordDigest = (password, salt) => crypto.scryptSync(password, salt, 64).toString("hex");
+const cookieOptions = [
+  "Path=/", "HttpOnly", "SameSite=Strict", "Max-Age=28800",
+  ...(production ? ["Secure"] : []),
+].join("; ");
+
+function readCookie(req, name) {
+  const header = req.headers.cookie || "";
+  const entry = header.split(";").map((part) => part.trim()).find((part) => part.startsWith(name + "="));
+  return entry ? decodeURIComponent(entry.slice(name.length + 1)) : "";
+}
+
+function bootstrapAdmin() {
+  const username = (process.env.ADMIN_USERNAME || "").trim();
+  const password = process.env.ADMIN_PASSWORD || "";
+  if (!username && !password) return;
+  if (!username || password.length < 14) {
+    throw new Error("Admin bootstrap requires ADMIN_USERNAME and an ADMIN_PASSWORD of at least 14 characters.");
+  }
+  const existing = database.prepare("SELECT id FROM admin_users WHERE username = ?").get(username);
+  if (existing) return;
+  const salt = crypto.randomBytes(16).toString("hex");
+  database.prepare("INSERT INTO admin_users (username,password_hash,password_salt,created_at,updated_at) VALUES (?,?,?,?,?)")
+    .run(username, passwordDigest(password, salt), salt, new Date().toISOString(), new Date().toISOString());
+}
+bootstrapAdmin();
+
+app.post("/api/auth/login", adminAuthLimiter, (req, res) => {
+  const parsed = z.object({ username: z.string().trim().min(1).max(120), password: z.string().min(1).max(200) }).safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ message: "Enter your username and password." });
+  const user = database.prepare("SELECT id,password_hash,password_salt FROM admin_users WHERE username = ?").get(parsed.data.username);
+  if (!user) return res.status(401).json({ message: "Invalid username or password." });
+  const supplied = Buffer.from(passwordDigest(parsed.data.password, user.password_salt), "hex");
+  const expected = Buffer.from(user.password_hash, "hex");
+  if (supplied.length !== expected.length || !crypto.timingSafeEqual(supplied, expected)) {
+    return res.status(401).json({ message: "Invalid username or password." });
+  }
+  const token = crypto.randomBytes(32).toString("base64url");
+  const now = new Date();
+  const expires = new Date(now.getTime() + sessionDurationMs);
+  database.prepare("INSERT INTO admin_sessions (token_hash,user_id,expires_at,created_at) VALUES (?,?,?,?)")
+    .run(hashToken(token), user.id, expires.toISOString(), now.toISOString());
+  res.setHeader("Set-Cookie", `${sessionCookieName}=${encodeURIComponent(token)}; ${cookieOptions}`);
+  return res.json({ user: { username: parsed.data.username }, expiresAt: expires.toISOString() });
+});
+
+app.post("/api/auth/logout", (req, res) => {
+  const token = readCookie(req, sessionCookieName);
+  if (token) database.prepare("DELETE FROM admin_sessions WHERE token_hash = ?").run(hashToken(token));
+  res.setHeader("Set-Cookie", `${sessionCookieName}=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0${production ? "; Secure" : ""}`);
+  return res.json({ message: "Signed out." });
+});
+
+app.get("/api/auth/me", (req, res) => {
+  const token = readCookie(req, sessionCookieName);
+  if (!token) return res.status(401).json({ message: "Sign in required." });
+  const session = database.prepare(`
+    SELECT u.username, s.expires_at AS expiresAt
+    FROM admin_sessions s JOIN admin_users u ON u.id = s.user_id
+    WHERE s.token_hash = ? AND s.expires_at > ?
+  `).get(hashToken(token), new Date().toISOString());
+  if (!session) return res.status(401).json({ message: "Your session has expired. Please sign in again." });
+  return res.json({ user: { username: session.username }, expiresAt: session.expiresAt });
+});
 
 const deleteExpiredLeads = database.prepare("DELETE FROM leads WHERE created_at < ?");
 function pruneExpiredLeads() {
@@ -147,35 +232,12 @@ function secureStringEqual(left, right) {
 }
 
 function requireAdmin(req, res, next) {
-  const expectedUser = process.env.ADMIN_USERNAME;
-  const expectedPassword = process.env.ADMIN_PASSWORD;
-  if (!expectedUser || !expectedPassword || expectedPassword.length < 5) {
-    return res.status(503).json({ message: "Lead dashboard credentials are not configured. Set ADMIN_USERNAME and an ADMIN_PASSWORD with at least 5 characters." });
-  }
-
-  const authorization = req.get("authorization") || "";
-  const match = authorization.match(/^Basic\s+([A-Za-z0-9+/=]+)$/i);
-  if (!match) {
-    return res.status(401).json({ message: "Enter the lead dashboard username and password." });
-  }
-
-  let decoded;
-  try {
-    decoded = Buffer.from(match[1], "base64").toString("utf8");
-  } catch {
-    return res.status(401).json({ message: "Invalid dashboard credentials." });
-  }
-
-  const separator = decoded.indexOf(":");
-  if (separator < 0) {
-    return res.status(401).json({ message: "Invalid dashboard credentials." });
-  }
-
-  const username = decoded.slice(0, separator);
-  const password = decoded.slice(separator + 1);
-  if (!secureStringEqual(username, expectedUser) || !secureStringEqual(password, expectedPassword)) {
-    return res.status(401).json({ message: "Invalid dashboard credentials." });
-  }
+  const token = readCookie(req, sessionCookieName);
+  if (!token) return res.status(401).json({ message: "Sign in required." });
+  const session = database.prepare("SELECT user_id FROM admin_sessions WHERE token_hash = ? AND expires_at > ?")
+    .get(hashToken(token), new Date().toISOString());
+  if (!session) return res.status(401).json({ message: "Your session has expired. Please sign in again." });
+  req.adminUserId = session.user_id;
   return next();
 }
 
