@@ -968,14 +968,8 @@ function LeadsAdminPage() {
     return () => robots?.remove();
   }, []);
 
-  function makeAuthorization(value: string) {
-    const bytes = new TextEncoder().encode(value);
-    let binary = "";
-    bytes.forEach((byte) => { binary += String.fromCharCode(byte); });
-    return `Basic ${btoa(binary)}`;
-  }
 
-  async function fetchLeads(token: string, offset = 0, append = false) {
+  async function fetchLeads(offset = 0, append = false) {
     setLoading(true);
     setError("");
     try {
@@ -986,7 +980,7 @@ function LeadsAdminPage() {
       setLeads((current) => append ? [...current, ...nextLeads] : nextLeads);
       setTotal(payload.total || 0);
       setRetentionDays(payload.retentionDays || 180);
-      setAuthorization(token);
+      setAuthorization("session");
       setPassword("");
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : "Unable to load enquiries.");
@@ -1002,7 +996,7 @@ function LeadsAdminPage() {
       const response = await fetch("/api/auth/login", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ username, password }) });
       const payload = await readApiJson<{ message?: string }>(response);
       if (!response.ok) throw new Error(payload.message || "Sign-in failed.");
-      await fetchLeads("");
+      await fetchLeads();
     } catch (reason) { setError(reason instanceof Error ? reason.message : "Sign-in failed."); }
     finally { setLoading(false); }
   }
@@ -1084,7 +1078,7 @@ function LeadsAdminPage() {
             ))}
           </div>
         )}
-        {leads.length < total && <button className="button button-outline admin-load-more" type="button" disabled={loading} onClick={() => fetchLeads(authorization, leads.length, true)}>{loading ? "Loading…" : "Load more enquiries"}</button>}
+        {leads.length < total && <button className="button button-outline admin-load-more" type="button" disabled={loading} onClick={() => fetchLeads(leads.length, true)}>{loading ? "Loading…" : "Load more enquiries"}</button>}
       </div>
     </main>
   );
