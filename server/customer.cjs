@@ -106,5 +106,15 @@ function registerCustomerRoutes(app,pool) {
     const now=new Date().toISOString(),r=await pool.query("INSERT INTO customer_project_updates(project_id,message,created_at) SELECT id,$2,$3 FROM customer_projects WHERE id=$1 RETURNING id",[id,p.data.message,now]);
     if(!r.rowCount)return res.status(404).json({message:"Project not found."});await pool.query("UPDATE customer_projects SET updated_at=$1 WHERE id=$2",[now,id]);res.status(201).json({message:"Customer-visible project update published."});
   }catch(e){next(e);}});
+
+  app.patch("/api/admin/projects/:id",requireAdmin,async(req,res,next)=>{try{
+    const p=z.object({status:z.enum(["planning","in_progress","review","completed","on_hold"]),progress:z.number().int().min(0).max(100),nextMilestone:z.string().max(200).optional().default("")}).safeParse(req.body),id=Number(req.params.id);
+    if(!Number.isSafeInteger(id)||id<1||!p.success)return res.status(400).json({message:"Check project status, progress and milestone."});
+    const now=new Date().toISOString();
+    const r=await pool.query("UPDATE customer_projects SET status=$1,progress=$2,next_milestone=$3,updated_at=$4 WHERE id=$5 RETURNING id",[p.data.status,p.data.progress,p.data.nextMilestone,now,id]);
+    if(!r.rowCount)return res.status(404).json({message:"Project not found."});
+    res.json({message:"Project progress updated and visible to the customer."});
+  }catch(e){next(e);}});
+
 }
 module.exports={initializeCustomerTables,registerCustomerRoutes};
