@@ -122,13 +122,13 @@ function registerCustomerRoutes(app,pool) {
     try {
       const t=readCookie(req,"bp_staff_session");
       if(!t)return res.status(401).json({message:"Staff sign-in required."});
-      const r=await pool.query("SELECT m.id,m.name,m.email,m.job_title AS \\"jobTitle\\" FROM staff_sessions s JOIN staff_members m ON m.id=s.staff_id WHERE s.token_hash=$1 AND s.expires_at>$2 AND m.status='active'",[hash(t),new Date().toISOString()]);
+      const r=await pool.query("SELECT m.id,m.name,m.email,m.job_title AS \"jobTitle\" FROM staff_sessions s JOIN staff_members m ON m.id=s.staff_id WHERE s.token_hash=$1 AND s.expires_at>$2 AND m.status='active'",[hash(t),new Date().toISOString()]);
       if(!r.rows[0])return res.status(401).json({message:"Your staff session has expired."});
       req.staff=r.rows[0];next();
     } catch(e){next(e);}
   }
   app.get("/api/admin/tasks",requireAdmin,async(_req,res,next)=>{try{
-    const r=await pool.query("SELECT t.id,t.staff_id AS \\"staffId\\",m.name AS \\"staffName\\",t.title,t.description,t.status,t.due_date AS \\"dueDate\\",t.created_at AS \\"createdAt\\" FROM staff_tasks t JOIN staff_members m ON m.id=t.staff_id ORDER BY t.created_at DESC");
+    const r=await pool.query("SELECT t.id,t.staff_id AS \"staffId\",m.name AS \"staffName\",t.title,t.description,t.status,t.due_date AS \"dueDate\",t.created_at AS \"createdAt\" FROM staff_tasks t JOIN staff_members m ON m.id=t.staff_id ORDER BY t.created_at DESC");
     res.json({tasks:r.rows});
   }catch(e){next(e);}});
   app.post("/api/admin/tasks",requireAdmin,async(req,res,next)=>{try{
@@ -138,7 +138,7 @@ function registerCustomerRoutes(app,pool) {
     if(!r.rowCount)return res.status(404).json({message:"Active staff member not found."});res.status(201).json({id:Number(r.rows[0].id),message:"Task assigned to staff member."});
   }catch(e){next(e);}});
   app.get("/api/staff/tasks",requireStaff,async(req,res,next)=>{try{
-    const r=await pool.query("SELECT id,title,description,status,due_date AS \\"dueDate\\",created_at AS \\"createdAt\\" FROM staff_tasks WHERE staff_id=$1 ORDER BY CASE status WHEN 'todo' THEN 0 WHEN 'in_progress' THEN 1 ELSE 2 END,created_at DESC",[req.staff.id]);
+    const r=await pool.query("SELECT id,title,description,status,due_date AS \"dueDate\",created_at AS \"createdAt\" FROM staff_tasks WHERE staff_id=$1 ORDER BY CASE status WHEN 'todo' THEN 0 WHEN 'in_progress' THEN 1 ELSE 2 END,created_at DESC",[req.staff.id]);
     res.json({staff:req.staff,tasks:r.rows});
   }catch(e){next(e);}});
   app.patch("/api/staff/tasks/:id",requireStaff,async(req,res,next)=>{try{
