@@ -528,7 +528,8 @@ function Home() {
             <p className="showcase-disclaimer">All examples are illustrative placeholders, not claims of completed client work or measured results.</p>
           </div>
         </section>
-\n        <section className="project-preview section-pad">
+
+        <section className="project-preview section-pad">
           <div className="page-width project-grid">
             <div className="project-copy">
               <Eyebrow light>Projects & deployments</Eyebrow>
