@@ -6,7 +6,7 @@ type Customer={id:number;name:string;organisation:string;email:string};
 type Project={id:number;name:string;description:string;status:string;progress:number;nextMilestone:string;updatedAt:string};
 type Update={id:number;projectId:number;projectName:string;message:string;createdAt:string};
 type Ticket={id:number;subject:string;message:string;status:string;createdAt:string};
-const API_BASE=(import.meta.env.VITE_API_BASE_URL||"").replace(/\\/$/,"");
+const API_BASE=(import.meta.env.VITE_API_BASE_URL||"").replace(/\/$/,"");
 async function api<T>(url:string,init?:RequestInit):Promise<T>{
  if(!API_BASE) throw new Error("Customer portal API is not configured.");
  const response=await fetch(API_BASE+url,{credentials:"include",...init});
