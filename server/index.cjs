@@ -392,6 +392,20 @@ app.post("/api/staff/auth/login",adminAuthLimiter,(req,res)=>{
   res.setHeader("Set-Cookie",createStaffSessionCookie(token));
   return res.json({staff:{name:account.name,email:account.email,departmentId:account.departmentId,roleId:account.roleId,jobTitle:account.jobTitle,permissions:staffRolePermissions[account.roleId]||[]},expiresAt:expires.toISOString()});
 });
+app.get("/api/staff/workspace",requireStaff,(req,res)=>res.json({
+  staff:req.staff,
+  permissions:req.staffPermissions,
+  availableModules:[
+    {id:"overview",label:"My workspace",permission:null},
+    {id:"projects",label:"Projects",permission:"projects.read"},
+    {id:"tasks",label:"Assigned tasks",permission:"tasks.assign"},
+    {id:"staff",label:"People directory",permission:"staff.read"},
+    {id:"analytics",label:"Reports & analytics",permission:"reports.read"},
+    {id:"content",label:"Content workspace",permission:"content.edit"},
+    {id:"creative",label:"Creative workspace",permission:"creative.overview"},
+    {id:"finance",label:"Finance",permission:"finance.overview"},
+  ].filter((module)=>!module.permission||req.staffPermissions.includes("*")||req.staffPermissions.includes(module.permission)),
+}));
 app.get("/api/staff/auth/me",requireStaff,(req,res)=>res.json({staff:{...req.staff,permissions:req.staffPermissions}}));
 app.post("/api/staff/auth/logout",(req,res)=>{
   const token=readCookie(req,staffSessionCookieName);
