@@ -176,7 +176,6 @@ function Header() {
           ])}
           <Link to="/our-work">Our work</Link>
           <Link to="/insights">Insights</Link>
-          <Link to="/careers">Careers</Link>
         </nav>
         <Link className="button button-dark header-cta" to="/contact">
           Contact us <ArrowUpRight size={16} />
@@ -205,7 +204,8 @@ function Header() {
           <Link to="/industries">Industries</Link>
           <Link to="/our-work">Our work</Link>
           <Link to="/technology">Technology</Link>
-          <Link to="/insights">News & insights</Link>
+          <Link to="/insights">Insights</Link>
+          <Link to="/partnerships">Partnerships</Link>
           <Link to="/careers">Careers</Link>
           <Link className="mobile-contact" to="/contact">Contact our team <ArrowRight size={17} /></Link>
         </nav>
@@ -756,10 +756,13 @@ function DetailPage({ page }: { page: SitePage }) {
       <Seo page={page} />
       <main>
         <PageHero page={page} />
-        <FeatureGrid page={page} />
+        {page.path === "/our-work" || page.path === "/projects" ? <ShowcaseListing type="work" /> : null}
+        {page.path === "/insights" ? <ShowcaseListing type="insights" /> : null}
+        {page.path !== "/our-work" && page.path !== "/projects" && page.path !== "/insights" ? <FeatureGrid page={page} /> : null}
         {page.path !== "/our-work" && page.path !== "/projects" && page.path !== "/insights" ? <Applications page={page} /> : null}
         {page.path !== "/our-work" && page.path !== "/projects" && page.path !== "/insights" ? <RelatedLinks page={page} /> : null}
-        {page.note && <section className="sample-note-section"><div className="page-width"><p>{page.note}</p></div></section>}\n        <section className="detail-cta">
+        {page.note && <section className="sample-note-section"><div className="page-width"><p>{page.note}</p></div></section>}
+        <section className="detail-cta">
           <div className="page-width detail-cta-inner">
             <div><Eyebrow>Make it specific to your needs</Eyebrow><h2>Let’s talk about your project.</h2></div>
             <ButtonLink to="/contact" variant="dark">Request a proposal</ButtonLink>
