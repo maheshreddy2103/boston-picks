@@ -51,7 +51,7 @@ function registerCustomerRoutes(app,pool) {
   app.post("/api/admin/customers/:id/invite",requireAdmin,async(req,res,next)=>{try{
     const id=Number(req.params.id); const r=await pool.query("SELECT id,name,email,status FROM customers WHERE id=$1",[id]); const c=r.rows[0];
     if(!c)return res.status(404).json({message:"Customer not found."}); if(c.status!=="active")return res.status(409).json({message:"Reactivate this customer before inviting them."});
-    const mail=transport(),base=(process.env.PUBLIC_APP_URL||"").replace(/\/$/,""); if(!mail||!base)return res.status(503).json({message:"Configure SMTP settings and PUBLIC_APP_URL in Render before sending invitations."});
+    const mail=transport(),base=(process.env.PUBLIC_APP_URL||process.env.RENDER_EXTERNAL_URL||"").replace(/\/$/,""); if(!mail||!base)return res.status(503).json({message:"Configure SMTP settings and PUBLIC_APP_URL in Render before sending invitations."});
     const token=crypto.randomBytes(32).toString("base64url"),expires=new Date(Date.now()+86400000).toISOString(),now=new Date().toISOString();
     await pool.query("UPDATE customer_accounts SET invite_token_hash=$1,invite_expires_at=$2,updated_at=$3 WHERE customer_id=$4",[hash(token),expires,now,id]);
     const url=base+"/client/activate?token="+encodeURIComponent(token);
