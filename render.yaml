@@ -14,7 +14,7 @@ services:
     plan: free
     region: singapore
     branch: website/preview-workflow
-    buildCommand: npm ci && npm run build
+    buildCommand: npm ci --include=dev && npm run build
     startCommand: npm start
     healthCheckPath: /
     autoDeployTrigger: commit
