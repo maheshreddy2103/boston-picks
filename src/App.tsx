@@ -1031,7 +1031,7 @@ function LeadsAdminPage() {
             <button type="submit" className="button button-dark" disabled={loading}>{loading ? "Signing in…" : "Sign in"} <ArrowRight size={16} /></button>
           </form>
           {error && <p className="admin-error" role="alert">{error}</p>}
-          <p className="admin-security-note">Use the password configured in `.env` (minimum 5 characters). Use a longer password for better security, especially in production.</p>
+          <p className="admin-security-note">The administrator account is provisioned from ADMIN_USERNAME and ADMIN_PASSWORD when the database is first initialized. Use a unique password of at least 14 characters.</p>
         </section>
       </main>
     );
