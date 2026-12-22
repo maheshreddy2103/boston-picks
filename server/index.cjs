@@ -9,6 +9,7 @@ const { rateLimit } = require("express-rate-limit");
 const nodemailer = require("nodemailer");
 const { z } = require("zod");
 const { pool, initializeDatabase } = require("./db.cjs");
+const { initializeCustomerTables, registerCustomerRoutes } = require("./customer.cjs");
 
 const app = express();
 const port = Number(process.env.PORT || 3001);
@@ -878,6 +879,9 @@ app.patch("/api/admin/leads/:id", adminAuthLimiter, requireAdmin, async (req, re
   }
 });
 
+// Customer account, invitation and project portal routes
+registerCustomerRoutes(app, pool);
+
 // Error handling
 app.use((error, _req, res, _next) => {
   if (error?.type === "entity.parse.failed") {
@@ -907,6 +911,7 @@ if (production) {
 async function startServer() {
   try {
     await initializeDatabase();
+    await initializeCustomerTables(pool);
     await bootstrapAdmin();
     await pruneExpiredLeads();
 
