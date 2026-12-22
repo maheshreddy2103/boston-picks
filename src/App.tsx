@@ -180,9 +180,11 @@ function Header() {
           <Link to="/insights">Insights</Link>
           <Link to="/portal">Portals</Link>
         </nav>
-        <Link className="button button-dark header-cta" to="/contact">
-          Contact us <ArrowUpRight size={16} />
-        </Link>
+        <div className="header-account-actions">
+          <Link className="header-login-link" to="/staff/login">Staff login</Link>
+          <Link className="button button-outline header-login-button" to="/client/login">Customer login</Link>
+          <Link className="button button-dark header-cta" to="/contact">Contact us <ArrowUpRight size={16} /></Link>
+        </div>
         <button
           className="mobile-menu-toggle"
           type="button"
@@ -212,6 +214,10 @@ function Header() {
           <Link to="/partnerships">Partnerships</Link>
           <Link to="/careers">Careers</Link>
           <Link to="/portal">Staff & client portals</Link>
+          <Link to="/staff/login">Staff login</Link>
+          <Link to="/client/login">Customer login</Link>
+          <Link className="mobile-sub-link" to="/staff/login">Staff login</Link>
+          <Link className="mobile-sub-link" to="/client/login">Customer login</Link>
           <Link className="mobile-contact" to="/contact">Contact our team <ArrowRight size={17} /></Link>
         </nav>
       )}
@@ -1147,7 +1153,7 @@ function PortalAccessPage() {
           <article className="portal-choice"><span className="portal-choice-icon"><Users size={25} /></span><small>FOR EMPLOYEES & DELIVERY TEAMS</small><h2>Staff workspace</h2><p>Department work queues, assigned projects, tasks, timesheets, leave and team coordination.</p><Link className="button button-dark" to="/staff/login">Staff sign in <ArrowRight size={15}/></Link><span className="portal-coming">Invitation-only access</span></article>
           <article className="portal-choice"><span className="portal-choice-icon"><BriefcaseBusiness size={25} /></span><small>FOR CUSTOMERS & PARTNERS</small><h2>Client workspace</h2><p>Project milestones, requirements, approvals, shared files and communication with the delivery team.</p><Link className="button button-dark" to="/client/login">Customer sign in <ArrowRight size={15}/></Link><span className="portal-coming">Invitation-only access</span></article>
         </div>
-        <p className="portal-security-note">These portals are being prepared. No public self-registration or sample passwords are enabled.</p>
+        <p className="portal-security-note">Access is invitation-only. Staff and customers receive account activation links from the Boston Picks team; public self-registration is disabled.</p>
       </main>
     </>
   );
