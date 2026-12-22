@@ -95,9 +95,9 @@ function registerCustomerRoutes(app,pool) {
     res.status(201).json({id:Number(r.rows[0].id),message:"Your support request has been submitted."});
   }catch(e){next(e);}});
   app.post("/api/admin/customers/:id/projects",requireAdmin,async(req,res,next)=>{try{
-    const p=z.object({name:z.string().trim().min(2).max(160),description:z.string().max(2000).optional().default("")}).safeParse(req.body),id=Number(req.params.id);
+    const p=z.object({name:z.string().trim().min(2).max(160),description:z.string().max(2000).optional().default(""),progress:z.number().int().min(0).max(100).optional().default(0),nextMilestone:z.string().max(200).optional().default("")}).safeParse(req.body),id=Number(req.params.id);
     if(!Number.isSafeInteger(id)||id<1||!p.success)return res.status(400).json({message:"Check the customer and project details."});
-    const now=new Date().toISOString(),r=await pool.query("INSERT INTO customer_projects(customer_id,name,description,created_at,updated_at) SELECT id,$2,$3,$4,$4 FROM customers WHERE id=$1 RETURNING id",[id,p.data.name,p.data.description,now]);
+    const now=new Date().toISOString(),r=await pool.query("INSERT INTO customer_projects(customer_id,name,description,progress,next_milestone,created_at,updated_at) SELECT id,$2,$3,$4,$5,$6,$6 FROM customers WHERE id=$1 RETURNING id",[id,p.data.name,p.data.description,p.data.progress,p.data.nextMilestone,now]);
     if(!r.rowCount)return res.status(404).json({message:"Customer not found."});res.status(201).json({id:Number(r.rows[0].id),message:"Project created."});
   }catch(e){next(e);}});
   app.post("/api/admin/projects/:id/updates",requireAdmin,async(req,res,next)=>{try{
