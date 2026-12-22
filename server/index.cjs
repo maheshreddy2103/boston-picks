@@ -90,6 +90,57 @@ database.exec(`
 `);
 
 
+
+const staffRolePermissions = {
+  super_admin:["*"],director:["company.overview","departments.overview","reports.read","approvals.manage"],
+  operations_manager:["projects.read","projects.assign","staff.read","workflows.manage","reports.read"],
+  project_manager:["projects.read","projects.manage","tasks.assign","clients.read","milestones.manage"],
+  hr_manager:["staff.read","staff.manage","attendance.manage","leave.manage","hiring.manage"],hr_executive:["staff.read","attendance.manage","leave.review","hiring.coordinate"],
+  tech_lead:["projects.read","architecture.manage","code.review","tasks.assign"],business_analyst:["requirements.manage","documentation.manage","clients.coordinate"],
+  ui_ux_designer:["design.manage","prototypes.manage","assets.manage"],frontend_developer:["frontend.tasks","code.read","code.submit","build.preview"],
+  backend_developer:["backend.tasks","api.manage","database.dev"],full_stack_developer:["frontend.tasks","backend.tasks","code.submit"],
+  mobile_developer:["mobile.tasks","code.submit"],qa_engineer:["testcases.manage","bugs.manage","releases.verify"],devops_engineer:["ci.manage","deploy.staging","monitoring.read"],
+  support_engineer:["tickets.manage","monitoring.read","incidents.coordinate"],marketing_director:["marketing.overview","campaigns.approve","budgets.approve","reports.read"],
+  marketing_manager:["campaigns.manage","tasks.assign","channels.manage","reports.read"],marketing_strategist:["strategy.manage","audiences.manage","campaigns.plan"],
+  seo_specialist:["seo.audit","keywords.manage","content.optimize","search_console.read"],sem_specialist:["ads.manage","keywords.manage","budgets.read","campaigns.optimize"],
+  social_media_manager:["social.calendar.manage","publishing.manage","community.manage"],content_writer:["content.create","content.edit","content.submit"],
+  email_marketer:["email.campaigns","automation.manage","segments.manage"],marketing_analyst:["analytics.read","dashboards.manage","reports.create"],
+  cro_specialist:["experiments.manage","funnels.analyze","recommendations.create"],creative_director:["creative.overview","creative.approve","brand.manage"],
+  graphic_designer:["design.assets","brand.assets.read"],video_editor:["video.edit","media.manage","render.submit"],motion_designer:["motion.design","render.submit"],
+  photographer:["media.upload","production.tasks"],content_producer:["production.plan","scripts.manage","media.coordinate"],
+  ai_lead:["ai.projects.manage","models.approve","data.governance"],ai_engineer:["models.develop","evaluations.run","ai.tasks"],
+  automation_developer:["workflows.develop","integrations.manage"],data_analyst:["data.read","dashboards.create","reports.create"],
+  data_engineer:["pipelines.manage","data.platform.dev"],sales_manager:["leads.read","leads.assign","proposals.approve","sales.reports"],
+  business_development:["leads.manage","prospects.manage","meetings.schedule"],account_manager:["accounts.manage","clients.coordinate","renewals.manage"],
+  customer_success:["client.projects.read","support.manage","feedback.collect"],support_agent:["tickets.manage","client.profile.limited"],
+  finance_manager:["finance.overview","invoices.manage","expenses.approve","finance.reports"],accountant:["invoices.create","payments.record","expenses.process"],
+  admin_executive:["office.admin","vendor.records","assets.records"],
+};
+const staffSessionCookieName="bp_staff_session";
+function requireStaff(req,res,next) {
+  const token=readCookie(req,staffSessionCookieName);
+  if(!token) return res.status(401).json({message:"Staff sign-in required."});
+  const record=database.prepare(`SELECT m.id,m.name,m.email,m.department_id AS departmentId,m.role_id AS roleId,m.job_title AS jobTitle
+    FROM staff_sessions s JOIN staff_members m ON m.id=s.staff_id JOIN staff_accounts a ON a.staff_id=m.id
+    WHERE s.token_hash=? AND s.expires_at>? AND m.status='active' AND a.activated_at IS NOT NULL`)
+    .get(hashToken(token),new Date().toISOString());
+  if(!record) return res.status(401).json({message:"Your staff session has expired or been disabled."});
+  req.staff=record;req.staffPermissions=staffRolePermissions[record.roleId]||[];
+  return next();
+}
+function requireStaffPermission(permission) {
+  return (req,res,next)=>{
+    const permissions=req.staffPermissions||[];
+    if(!permissions.includes("*")&&!permissions.includes(permission)) return res.status(403).json({message:"Your role does not have permission to access this resource."});
+    return next();
+  };
+}
+function createMailTransport() {
+  const required=["SMTP_HOST","SMTP_PORT","SMTP_USER","SMTP_PASS","CONTACT_FROM"];
+  if(required.some((key)=>!process.env[key])) return null;
+  return nodemailer.createTransport({host:process.env.SMTP_HOST,port:Number(process.env.SMTP_PORT),secure:Number(process.env.SMTP_PORT)===465,requireTLS:Number(process.env.SMTP_PORT)!==465,auth:{user:process.env.SMTP_USER,pass:process.env.SMTP_PASS}});
+}
+
 const sessionCookieName = "bp_admin_session";
 const sessionDurationMs = 8 *  60 * 60 * 1000;
 const hashToken = (token) => crypto.createHash("sha256").update(token).digest("hex");
