@@ -102,44 +102,6 @@ function bootstrapAdmin() {
 }
 bootstrapAdmin();
 
-app.post("/api/auth/login", adminAuthLimiter, (req, res) => {
-  const parsed = z.object({ username: z.string().trim().min(1).max(120), password: z.string().min(1).max(200) }).safeParse(req.body);
-  if (!parsed.success) return res.status(400).json({ message: "Enter your username and password." });
-  const user = database.prepare("SELECT id,password_hash,password_salt FROM admin_users WHERE username = ?").get(parsed.data.username);
-  if (!user) return res.status(401).json({ message: "Invalid username or password." });
-  const supplied = Buffer.from(passwordDigest(parsed.data.password, user.password_salt), "hex");
-  const expected = Buffer.from(user.password_hash, "hex");
-  if (supplied.length !== expected.length || !crypto.timingSafeEqual(supplied, expected)) {
-    return res.status(401).json({ message: "Invalid username or password." });
-  }
-  const token = crypto.randomBytes(32).toString("base64url");
-  const now = new Date();
-  const expires = new Date(now.getTime() + sessionDurationMs);
-  database.prepare("INSERT INTO admin_sessions (token_hash,user_id,expires_at,created_at) VALUES (?,?,?,?)")
-    .run(hashToken(token), user.id, expires.toISOString(), now.toISOString());
-  res.setHeader("Set-Cookie", `${sessionCookieName}=${encodeURIComponent(token)}; ${cookieOptions}`);
-  return res.json({ user: { username: parsed.data.username }, expiresAt: expires.toISOString() });
-});
-
-app.post("/api/auth/logout", (req, res) => {
-  const token = readCookie(req, sessionCookieName);
-  if (token) database.prepare("DELETE FROM admin_sessions WHERE token_hash = ?").run(hashToken(token));
-  res.setHeader("Set-Cookie", `${sessionCookieName}=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0${production ? "; Secure" : ""}`);
-  return res.json({ message: "Signed out." });
-});
-
-app.get("/api/auth/me", (req, res) => {
-  const token = readCookie(req, sessionCookieName);
-  if (!token) return res.status(401).json({ message: "Sign in required." });
-  const session = database.prepare(`
-    SELECT u.username, s.expires_at AS expiresAt
-    FROM admin_sessions s JOIN admin_users u ON u.id = s.user_id
-    WHERE s.token_hash = ? AND s.expires_at > ?
-  `).get(hashToken(token), new Date().toISOString());
-  if (!session) return res.status(401).json({ message: "Your session has expired. Please sign in again." });
-  return res.json({ user: { username: session.username }, expiresAt: session.expiresAt });
-});
-
 const deleteExpiredLeads = database.prepare("DELETE FROM leads WHERE created_at < ?");
 function pruneExpiredLeads() {
   const cutoff = new Date(Date.now() - retentionDays * 24 * 60 * 60 * 1000).toISOString();
@@ -226,6 +188,44 @@ const adminAuthLimiter = rateLimit({
   standardHeaders: "draft-8",
   legacyHeaders: false,
   message: { message: "Too many unsuccessful dashboard sign-in attempts. Try again later." },
+});
+
+app.post("/api/auth/login", adminAuthLimiter, (req, res) => {
+  const parsed = z.object({ username: z.string().trim().min(1).max(120), password: z.string().min(1).max(200) }).safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ message: "Enter your username and password." });
+  const user = database.prepare("SELECT id,password_hash,password_salt FROM admin_users WHERE username = ?").get(parsed.data.username);
+  if (!user) return res.status(401).json({ message: "Invalid username or password." });
+  const supplied = Buffer.from(passwordDigest(parsed.data.password, user.password_salt), "hex");
+  const expected = Buffer.from(user.password_hash, "hex");
+  if (supplied.length !== expected.length || !crypto.timingSafeEqual(supplied, expected)) {
+    return res.status(401).json({ message: "Invalid username or password." });
+  }
+  const token = crypto.randomBytes(32).toString("base64url");
+  const now = new Date();
+  const expires = new Date(now.getTime() + sessionDurationMs);
+  database.prepare("INSERT INTO admin_sessions (token_hash,user_id,expires_at,created_at) VALUES (?,?,?,?)")
+    .run(hashToken(token), user.id, expires.toISOString(), now.toISOString());
+  res.setHeader("Set-Cookie", `${sessionCookieName}=${encodeURIComponent(token)}; ${cookieOptions}`);
+  return res.json({ user: { username: parsed.data.username }, expiresAt: expires.toISOString() });
+});
+
+app.post("/api/auth/logout", (req, res) => {
+  const token = readCookie(req, sessionCookieName);
+  if (token) database.prepare("DELETE FROM admin_sessions WHERE token_hash = ?").run(hashToken(token));
+  res.setHeader("Set-Cookie", `${sessionCookieName}=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0${production ? "; Secure" : ""}`);
+  return res.json({ message: "Signed out." });
+});
+
+app.get("/api/auth/me", (req, res) => {
+  const token = readCookie(req, sessionCookieName);
+  if (!token) return res.status(401).json({ message: "Sign in required." });
+  const session = database.prepare(`
+    SELECT u.username, s.expires_at AS expiresAt
+    FROM admin_sessions s JOIN admin_users u ON u.id = s.user_id
+    WHERE s.token_hash = ? AND s.expires_at > ?
+  `).get(hashToken(token), new Date().toISOString());
+  if (!session) return res.status(401).json({ message: "Your session has expired. Please sign in again." });
+  return res.json({ user: { username: session.username }, expiresAt: session.expiresAt });
 });
 
 const adminStatusSchema = z.object({
