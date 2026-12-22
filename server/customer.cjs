@@ -11,7 +11,7 @@ const transport = () => {
   return nodemailer.createTransport({host:process.env.SMTP_HOST,port:Number(process.env.SMTP_PORT),secure:Number(process.env.SMTP_PORT)===465,requireTLS:Number(process.env.SMTP_PORT)!==465,auth:{user:process.env.SMTP_USER,pass:process.env.SMTP_PASS}});
 };
 async function initializeCustomerTables(pool) {
-  await pool.query(\`
+  await pool.query(`
     CREATE TABLE IF NOT EXISTS customers(id BIGSERIAL PRIMARY KEY,name TEXT NOT NULL,organisation TEXT NOT NULL,email TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'active' CHECK(status IN ('active','inactive')),created_at TEXT NOT NULL,updated_at TEXT NOT NULL);
     CREATE UNIQUE INDEX IF NOT EXISTS customers_email_lower_idx ON customers(LOWER(email));
     CREATE TABLE IF NOT EXISTS customer_accounts(id BIGSERIAL PRIMARY KEY,customer_id BIGINT NOT NULL UNIQUE REFERENCES customers(id) ON DELETE CASCADE,password_hash TEXT,password_salt TEXT,invite_token_hash TEXT,invite_expires_at TEXT,activated_at TEXT,created_at TEXT NOT NULL,updated_at TEXT NOT NULL);
@@ -19,7 +19,7 @@ async function initializeCustomerTables(pool) {
     CREATE TABLE IF NOT EXISTS customer_projects(id BIGSERIAL PRIMARY KEY,customer_id BIGINT NOT NULL REFERENCES customers(id) ON DELETE CASCADE,name TEXT NOT NULL,description TEXT NOT NULL DEFAULT '',status TEXT NOT NULL DEFAULT 'planning' CHECK(status IN ('planning','in_progress','review','completed','on_hold')),progress INTEGER NOT NULL DEFAULT 0 CHECK(progress BETWEEN 0 AND 100),next_milestone TEXT NOT NULL DEFAULT '',created_at TEXT NOT NULL,updated_at TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS customer_project_updates(id BIGSERIAL PRIMARY KEY,project_id BIGINT NOT NULL REFERENCES customer_projects(id) ON DELETE CASCADE,message TEXT NOT NULL,created_at TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS customer_tickets(id BIGSERIAL PRIMARY KEY,customer_id BIGINT NOT NULL REFERENCES customers(id) ON DELETE CASCADE,subject TEXT NOT NULL,message TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'open' CHECK(status IN ('open','in_progress','resolved')),created_at TEXT NOT NULL,updated_at TEXT NOT NULL);
-  \`);
+  `);
 }
 function registerCustomerRoutes(app,pool) {
   const production=process.env.NODE_ENV==="production";
@@ -38,7 +38,7 @@ function registerCustomerRoutes(app,pool) {
     } catch(e){next(e);}
   }
   app.get("/api/admin/customers",requireAdmin,async(_req,res,next)=>{try{
-    const r=await pool.query("SELECT c.id,c.name,c.organisation,c.email,c.status,c.created_at AS \\"createdAt\\",(a.activated_at IS NOT NULL) AS activated,(a.invite_expires_at>$1) AS \\"invitePending\\" FROM customers c LEFT JOIN customer_accounts a ON a.customer_id=c.id ORDER BY c.created_at DESC",[new Date().toISOString()]);
+    const r=await pool.query("SELECT c.id,c.name,c.organisation,c.email,c.status,c.created_at AS \"createdAt\",(a.activated_at IS NOT NULL) AS activated,(a.invite_expires_at>$1) AS \"invitePending\" FROM customers c LEFT JOIN customer_accounts a ON a.customer_id=c.id ORDER BY c.created_at DESC",[new Date().toISOString()]);
     res.json({customers:r.rows});
   }catch(e){next(e);}});
   app.post("/api/admin/customers",requireAdmin,async(req,res,next)=>{try{
@@ -51,11 +51,11 @@ function registerCustomerRoutes(app,pool) {
   app.post("/api/admin/customers/:id/invite",requireAdmin,async(req,res,next)=>{try{
     const id=Number(req.params.id); const r=await pool.query("SELECT id,name,email,status FROM customers WHERE id=$1",[id]); const c=r.rows[0];
     if(!c)return res.status(404).json({message:"Customer not found."}); if(c.status!=="active")return res.status(409).json({message:"Reactivate this customer before inviting them."});
-    const mail=transport(),base=(process.env.PUBLIC_APP_URL||"").replace(/\\/$/,""); if(!mail||!base)return res.status(503).json({message:"Configure SMTP settings and PUBLIC_APP_URL in Render before sending invitations."});
+    const mail=transport(),base=(process.env.PUBLIC_APP_URL||"").replace(/\/$/,""); if(!mail||!base)return res.status(503).json({message:"Configure SMTP settings and PUBLIC_APP_URL in Render before sending invitations."});
     const token=crypto.randomBytes(32).toString("base64url"),expires=new Date(Date.now()+86400000).toISOString(),now=new Date().toISOString();
     await pool.query("UPDATE customer_accounts SET invite_token_hash=$1,invite_expires_at=$2,updated_at=$3 WHERE customer_id=$4",[hash(token),expires,now,id]);
     const url=base+"/client/activate?token="+encodeURIComponent(token);
-    try{await mail.sendMail({from:process.env.CONTACT_FROM,to:c.email,subject:"Your Boston Picks customer portal invitation",text:"Hello "+c.name+",\\n\\nActivate your Boston Picks customer portal within 24 hours:\\n\\n"+url+"\\n\\nIf you were not expecting this invitation, contact Boston Picks."});}
+    try{await mail.sendMail({from:process.env.CONTACT_FROM,to:c.email,subject:"Your Boston Picks customer portal invitation",text:"Hello "+c.name+",\n\nActivate your Boston Picks customer portal within 24 hours:\n\n"+url+"\n\nIf you were not expecting this invitation, contact Boston Picks."});}
     catch(e){await pool.query("UPDATE customer_accounts SET invite_token_hash=NULL,invite_expires_at=NULL,updated_at=$1 WHERE customer_id=$2",[new Date().toISOString(),id]);return res.status(502).json({message:"Invitation email could not be sent. Check SMTP settings."});}
     res.json({message:"Invitation sent to "+c.email+". The link expires in 24 hours."});
   }catch(e){next(e);}});
@@ -83,9 +83,9 @@ function registerCustomerRoutes(app,pool) {
   app.post("/api/client/auth/logout",async(req,res,next)=>{try{const t=readCookie(req,cookieName);if(t)await pool.query("DELETE FROM customer_sessions WHERE token_hash=$1",[hash(t)]);res.setHeader("Set-Cookie",clearCookie());res.json({message:"Signed out."});}catch(e){next(e);}});
   app.get("/api/client/portal",requireClient,async(req,res,next)=>{try{
     const [p,u,t]=await Promise.all([
-      pool.query("SELECT id,name,description,status,progress,next_milestone AS \\"nextMilestone\\",updated_at AS \\"updatedAt\\" FROM customer_projects WHERE customer_id=$1 ORDER BY updated_at DESC",[req.customer.id]),
-      pool.query("SELECT u.id,u.project_id AS \\"projectId\\",p.name AS \\"projectName\\",u.message,u.created_at AS \\"createdAt\\" FROM customer_project_updates u JOIN customer_projects p ON p.id=u.project_id WHERE p.customer_id=$1 ORDER BY u.created_at DESC LIMIT 30",[req.customer.id]),
-      pool.query("SELECT id,subject,message,status,created_at AS \\"createdAt\\" FROM customer_tickets WHERE customer_id=$1 ORDER BY created_at DESC LIMIT 30",[req.customer.id])
+      pool.query("SELECT id,name,description,status,progress,next_milestone AS \"nextMilestone\",updated_at AS \"updatedAt\" FROM customer_projects WHERE customer_id=$1 ORDER BY updated_at DESC",[req.customer.id]),
+      pool.query("SELECT u.id,u.project_id AS \"projectId\",p.name AS \"projectName\",u.message,u.created_at AS \"createdAt\" FROM customer_project_updates u JOIN customer_projects p ON p.id=u.project_id WHERE p.customer_id=$1 ORDER BY u.created_at DESC LIMIT 30",[req.customer.id]),
+      pool.query("SELECT id,subject,message,status,created_at AS \"createdAt\" FROM customer_tickets WHERE customer_id=$1 ORDER BY created_at DESC LIMIT 30",[req.customer.id])
     ]);res.json({customer:req.customer,projects:p.rows,updates:u.rows,tickets:t.rows});
   }catch(e){next(e);}});
   app.post("/api/client/tickets",requireClient,async(req,res,next)=>{try{
