@@ -1679,3 +1679,15 @@ body {
 .sample-note-section p { margin: 0; color: #f5dccb; font-size: 14px; line-height: 1.7; }
 @media (max-width: 900px) { .showcase-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 620px) { .showcase-grid { grid-template-columns: 1fr; } .showcase-image { height: 205px; } .showcase-copy p { min-height: 0; } }
+
+.faq-section { background: #171a1f; border-block: 1px solid #30343a; }
+.faq-grid { display: grid; grid-template-columns: minmax(240px, .8fr) minmax(0, 1.2fr); gap: clamp(28px, 6vw, 80px); }
+.faq-grid h2 { margin: 14px 0; color: #f5f2ee; font: 750 clamp(27px, 3.6vw, 42px)/1.15 "Manrope", sans-serif; letter-spacing: -.04em; }
+.faq-grid > div:first-child > p { color: #b7b2ac; font-size: 15px; line-height: 1.7; }
+.faq-list details { border-bottom: 1px solid #3a3e45; }
+.faq-list details:first-child { border-top: 1px solid #3a3e45; }
+.faq-list summary { display: flex; justify-content: space-between; align-items: center; gap: 18px; padding: 19px 0; color: #f5f2ee; cursor: pointer; font-weight: 650; list-style: none; }
+.faq-list summary::-webkit-details-marker { display: none; }
+.faq-list details[open] summary { color: #ff9a57; }
+.faq-list details p { margin: 0; padding: 0 30px 20px 0; color: #b7b2ac; font-size: 15px; line-height: 1.7; }
+@media (max-width: 760px) { .faq-grid { grid-template-columns: 1fr; gap: 22px; } }
