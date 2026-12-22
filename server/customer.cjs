@@ -55,7 +55,7 @@ function registerCustomerRoutes(app,pool) {
     const mail=transport(),base=(process.env.PUBLIC_APP_URL||process.env.RENDER_EXTERNAL_URL||"").replace(/\/$/,""); if(!mail||!base)return res.status(503).json({message:"Configure SMTP settings and PUBLIC_APP_URL in Render before sending invitations."});
     const token=crypto.randomBytes(32).toString("base64url"),expires=new Date(Date.now()+86400000).toISOString(),now=new Date().toISOString();
     await pool.query("UPDATE customer_accounts SET invite_token_hash=$1,invite_expires_at=$2,updated_at=$3 WHERE customer_id=$4",[hash(token),expires,now,id]);
-    const url=base+"/client/activate?token="+encodeURIComponent(token);
+    const url=base+"/?activate=1&token="+encodeURIComponent(token);
     try{await mail.sendMail({from:process.env.CONTACT_FROM,to:c.email,subject:"Your Boston Picks customer portal invitation",text:"Hello "+c.name+",\n\nActivate your Boston Picks customer portal within 24 hours:\n\n"+url+"\n\nIf you were not expecting this invitation, contact Boston Picks."});}
     catch(e){await pool.query("UPDATE customer_accounts SET invite_token_hash=NULL,invite_expires_at=NULL,updated_at=$1 WHERE customer_id=$2",[new Date().toISOString(),id]);return res.status(502).json({message:"Invitation email could not be sent. Check SMTP settings."});}
     res.json({message:"Invitation sent to "+c.email+". The link expires in 24 hours."});
