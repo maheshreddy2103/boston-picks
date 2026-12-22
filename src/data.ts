@@ -292,6 +292,128 @@ export const pages: SitePage[] = [
   },
 ];
 
+
+export type ShowcaseItem = {
+  path: string;
+  title: string;
+  category: string;
+  summary: string;
+  image: string;
+  imageAlt: string;
+  status: string;
+};
+
+export const portfolioItems: ShowcaseItem[] = [
+  {
+    path: "/our-work/sample-corporate-website",
+    title: "Corporate website experience",
+    category: "Web & software",
+    summary: "An illustrative example of a clear, responsive corporate website with service discovery and enquiry journeys.",
+    image: office,
+    imageAlt: "Illustrative modern workspace for a corporate website concept",
+    status: "DEMO CONCEPT",
+  },
+  {
+    path: "/our-work/sample-scrapify-platform",
+    title: "Digital waste coordination platform",
+    category: "Digital product",
+    summary: "An illustrative product story showing how listings, discovery and recovery coordination could work together.",
+    image: recycle,
+    imageAlt: "Illustrative sorted recyclable materials",
+    status: "PRODUCT CONCEPT",
+  },
+  {
+    path: "/our-work/sample-awareness-campaign",
+    title: "Public awareness campaign",
+    category: "Creative & digital",
+    summary: "A sample campaign framework combining clear messaging, visual assets and digital distribution planning.",
+    image: digital,
+    imageAlt: "Illustrative team planning a communication campaign",
+    status: "DEMO CONCEPT",
+  },
+];
+
+export const insightItems: ShowcaseItem[] = [
+  {
+    path: "/insights/website-project-planning",
+    title: "A practical checklist before starting a website project",
+    category: "Web & software",
+    summary: "Clarify users, content, functionality, ownership and success criteria before development begins.",
+    image: technology,
+    imageAlt: "Technology hardware representing website planning",
+    status: "SAMPLE ARTICLE",
+  },
+  {
+    path: "/insights/seo-foundations",
+    title: "SEO foundations every business website should get right",
+    category: "Digital growth",
+    summary: "Build a strong foundation with useful pages, crawlable structure, fast experiences and clear measurement.",
+    image: digital,
+    imageAlt: "Team reviewing digital marketing strategy",
+    status: "SAMPLE ARTICLE",
+  },
+  {
+    path: "/insights/ai-workflow-automation",
+    title: "Where AI workflow automation can help a business",
+    category: "AI & automation",
+    summary: "Start with repetitive, well-defined tasks and keep human review where decisions carry risk.",
+    image: technology,
+    imageAlt: "Digital technology close-up",
+    status: "SAMPLE ARTICLE",
+  },
+  {
+    path: "/insights/digital-campaign-measurement",
+    title: "Measure digital campaigns beyond clicks",
+    category: "Analytics",
+    summary: "Connect campaign activity to qualified enquiries, conversion quality and business outcomes.",
+    image: team,
+    imageAlt: "People collaborating on a business campaign",
+    status: "SAMPLE ARTICLE",
+  },
+];
+
+const showcasePages: SitePage[] = [
+  ...portfolioItems.map((item) => ({
+    path: item.path,
+    navLabel: item.title,
+    title: `${item.title} | Boston Picks — Demonstration`,
+    description: item.summary,
+    eyebrow: `Illustrative example · ${item.category}`,
+    headline: item.title,
+    intro: item.summary,
+    image: item.image,
+    imageAlt: item.imageAlt,
+    features: [
+      { title: "The challenge", description: "A sample project brief describing the audience, context and problem to solve. Replace this with approved project facts." },
+      { title: "The approach", description: "A demonstration of how discovery, planning, design and implementation could be structured." },
+      { title: "The deliverables", description: "Example deliverables are shown for layout planning only. Replace them with the actual approved scope." },
+      { title: "Evidence & outcomes", description: "No client, deployment, performance result or business outcome is claimed on this sample page." },
+    ],
+    applications: ["Discovery", "Planning", "Design", "Implementation", "Review"],
+    note: "DEMONSTRATION CONTENT — this is a replaceable sample, not a claim of completed client work. Update or remove it before presenting the website as a verified portfolio.",
+  })),
+  ...insightItems.map((item) => ({
+    path: item.path,
+    navLabel: item.title,
+    title: `${item.title} | Boston Picks`,
+    description: item.summary,
+    eyebrow: `Sample editorial draft · ${item.category}`,
+    headline: item.title,
+    intro: item.summary,
+    image: item.image,
+    imageAlt: item.imageAlt,
+    features: [
+      { title: "Start with the objective", description: "Define the audience, the problem to solve and what a useful outcome would look like." },
+      { title: "Build a practical plan", description: "Break the work into manageable steps, assign ownership and confirm the resources required." },
+      { title: "Review and improve", description: "Use relevant evidence and feedback to improve the next iteration rather than relying on assumptions." },
+    ],
+    applications: ["Planning", "Execution", "Measurement", "Continuous improvement"],
+    note: "SAMPLE ARTICLE — editorial starter content for the website. Review, expand and approve before publication.",
+  })),
+];
+
+pages.push(...showcasePages);
+
 export const productLinks = [
   { label: "Scrapify.ai", to: "/products/scrapify-ai", detail: "Digital waste management" },
 ];
