@@ -1,15 +1,7 @@
-# Boston Picks preview deployment.
-# This service follows the website/preview-workflow branch so changes can be
-# reviewed on a live URL before they are merged into main.
-#
-# IMPORTANT: The free Render filesystem is ephemeral. Do not use this preview
-# service to collect real customer enquiries. Before production, migrate leads
-# to a persistent database (recommended: managed PostgreSQL) or use a paid
-# service with a persistent disk, and configure a supported email provider.
-
+# Shared Boston Picks API and database service.
 services:
   - type: web
-    name: boston-picks-preview
+    name: boston-picks-api
     runtime: node
     plan: free
     region: singapore
@@ -23,7 +15,25 @@ services:
         value: production
       - key: NODE_VERSION
         value: 22.13.0
-      - key: LEADS_DB_PATH
-        value: /tmp/leads.sqlite
+      - key: DATABASE_URL
+        sync: false
+      - key: ADMIN_USERNAME
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: FRONTEND_ORIGINS
+        value: https://maheshreddy2103.github.io
+      - key: PUBLIC_APP_URL
+        value: https://maheshreddy2103.github.io/Boston-customer
       - key: LEAD_RETENTION_DAYS
         value: 180
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_PORT
+        sync: false
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASS
+        sync: false
+      - key: CONTACT_FROM
+        sync: false
