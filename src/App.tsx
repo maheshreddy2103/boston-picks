@@ -979,9 +979,7 @@ function LeadsAdminPage() {
     setLoading(true);
     setError("");
     try {
-      const response = await fetch(`/api/admin/leads?limit=50&offset=${offset}`, {
-        headers: { Authorization: token },
-      });
+      const response = await fetch(`/api/admin/leads?limit=50&offset=${offset}`, { credentials: "same-origin" });
       const payload = await readApiJson<{ message?: string; leads?: Lead[]; total?: number; retentionDays?: number }>(response);
       if (!response.ok) throw new Error(payload.message || "Unable to load enquiries.");
       const nextLeads = payload.leads || [];
@@ -999,8 +997,14 @@ function LeadsAdminPage() {
 
   async function login(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const token = makeAuthorization(`${username}:${password}`);
-    await fetchLeads(token);
+    setLoading(true); setError("");
+    try {
+      const response = await fetch("/api/auth/login", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ username, password }) });
+      const payload = await readApiJson<{ message?: string }>(response);
+      if (!response.ok) throw new Error(payload.message || "Sign-in failed.");
+      await fetchLeads("");
+    } catch (reason) { setError(reason instanceof Error ? reason.message : "Sign-in failed."); }
+    finally { setLoading(false); }
   }
 
   async function updateStatus(lead: Lead, status: Lead["status"]) {
@@ -1008,7 +1012,7 @@ function LeadsAdminPage() {
     try {
       const response = await fetch(`/api/admin/leads/${lead.id}`, {
         method: "PATCH",
-        headers: { Authorization: authorization, "Content-Type": "application/json" },
+        credentials: "same-origin", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status }),
       });
       const payload = await readApiJson<{ message?: string }>(response);
@@ -1044,7 +1048,7 @@ function LeadsAdminPage() {
       <div className="admin-dashboard">
         <header className="admin-topbar">
           <div><Logo /><span className="admin-label">ENQUIRY DASHBOARD</span></div>
-          <button type="button" className="button button-outline" onClick={() => { setAuthorization(""); setLeads([]); setUsername(""); }}>Sign out</button>
+          <button type="button" className="button button-outline" onClick={async () => { await fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" }); setAuthorization(""); setLeads([]); setUsername(""); }}>Sign out</button>
         </header>
         <section className="admin-heading">
           <div><Eyebrow>Business enquiries</Eyebrow><h1>Project leads</h1><p>Review and update submissions from your website contact form.</p></div>
@@ -1115,14 +1119,14 @@ function BusinessDashboardPage() {
   async function signIn(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setLoading(true); setError("");
-    const bytes = new TextEncoder().encode(`${username}:${password}`);
-    let binary = ""; bytes.forEach((byte) => { binary += String.fromCharCode(byte); });
-    const token = `Basic ${btoa(binary)}`;
     try {
-      const response = await fetch("/api/admin/leads?limit=100&offset=0", { headers: { Authorization: token } });
+      const loginResponse = await fetch("/api/auth/login", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ username, password }) });
+      const loginPayload = await readApiJson<{ message?: string }>(loginResponse);
+      if (!loginResponse.ok) throw new Error(loginPayload.message || "Sign-in failed.");
+      const response = await fetch("/api/admin/leads?limit=100&offset=0", { credentials: "same-origin" });
       const payload = await readApiJson<{ message?: string; leads?: Lead[] }>(response);
-      if (!response.ok) throw new Error(payload.message || "Sign-in failed.");
-      setLeads(payload.leads || []); setAuthorization(token); setPassword("");
+      if (!response.ok) throw new Error(payload.message || "Unable to load dashboard.");
+      setLeads(payload.leads || []); setAuthorization("session"); setPassword("");
     } catch (reason) { setError(reason instanceof Error ? reason.message : "Unable to load dashboard."); }
     finally { setLoading(false); }
   }
@@ -1141,7 +1145,7 @@ function BusinessDashboardPage() {
 
   return (
     <main className="business-admin-shell">
-      <aside className="business-sidebar"><Logo /><span className="business-sidebar-label">BUSINESS CONTROL</span>{[["overview","Overview"],["leads","Lead management"],["analytics","Business analytics"],["content","Content management"],["people","Staff & roles"],["projects","Projects"]].map(([id,label]) => <button key={id} className={active===id?"active":""} onClick={() => setActive(id)}>{label}</button>)}<button className="business-signout" onClick={() => {setAuthorization("");setLeads([]);setUsername("");setActive("overview");}}>Sign out</button></aside>
+      <aside className="business-sidebar"><Logo /><span className="business-sidebar-label">BUSINESS CONTROL</span>{[["overview","Overview"],["leads","Lead management"],["analytics","Business analytics"],["content","Content management"],["people","Staff & roles"],["projects","Projects"]].map(([id,label]) => <button key={id} className={active===id?"active":""} onClick={() => setActive(id)}>{label}</button>)}<button className="business-signout" onClick={async () => {await fetch("/api/auth/logout", {method:"POST",credentials:"same-origin"});setAuthorization("");setLeads([]);setUsername("");setActive("overview");}}>Sign out</button></aside>
       <section className="business-admin-main">
         <div className="business-admin-top"><div><Eyebrow>Boston Picks · Administration</Eyebrow><h1>{active === "overview" ? "Business overview" : active === "leads" ? "Lead management" : active === "analytics" ? "Business analytics" : active === "content" ? "Content management" : active === "people" ? "People & permissions" : "Project operations"}</h1><p>Live website enquiry data · latest 100 records</p></div><span className="business-live-label">Connected to enquiry API</span></div>
         {active === "overview" || active === "analytics" ? <><div className="business-kpi-grid">{[["Total leads",counts.total],["New enquiries",counts.new],["In progress",counts.active],["Closed",counts.closed]].map(([label,value])=><article className="business-kpi" key={label}><span>{label}</span><strong>{value}</strong><small>From website enquiries</small></article>)}</div><div className="business-panel"><h2>Enquiries by service</h2>{solutions.length ? solutions.map((item)=><div className="business-bar-row" key={item.solution}><span>{item.solution}</span><div><i style={{width:`${Math.max(4,item.count/Math.max(1,counts.total)*100)}%`}} /></div><b>{item.count}</b></div>) : <p>No enquiry data yet. New contact-form submissions will appear here.</p>}</div><div className="business-panel"><h2>Recent activity</h2>{leads.slice(0,6).map((lead)=><div className="business-activity" key={lead.id}><div><strong>{lead.name}</strong><span>{lead.organisation} · {lead.solution}</span></div><small>{lead.status}</small></div>)}{!leads.length && <p>There are no enquiries to report yet.</p>}</div></> : null}
