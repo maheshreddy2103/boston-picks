@@ -73,12 +73,6 @@ function Seo({ page }: { page?: SitePage }) {
       name: "Boston Picks",
       description,
       url: window.location.origin,
-      address: {
-        "@type": "PostalAddress",
-        addressLocality: "Chennai",
-        addressRegion: "Tamil Nadu",
-        addressCountry: "IN",
-      },
     };
     let jsonLd = document.getElementById("organization-schema");
     if (!jsonLd) {
@@ -1064,7 +1058,7 @@ function ContactPage() {
   const page: SitePage = {
     path: "/contact",
     navLabel: "Contact us",
-    title: "Contact Boston Picks | Chennai, India",
+    title: "Contact Boston Picks",
     description:
       "Contact Boston Picks for product demonstrations, government projects, corporate partnerships and research collaborations.",
     eyebrow: "Start a conversation",
