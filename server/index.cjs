@@ -69,6 +69,24 @@ database.exec(`
     updated_at TEXT NOT NULL
   );
   CREATE INDEX IF NOT EXISTS staff_department_idx ON staff_members(department_id,status);
+  CREATE TABLE IF NOT EXISTS staff_accounts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    staff_id INTEGER NOT NULL UNIQUE REFERENCES staff_members(id) ON DELETE CASCADE,
+    password_hash TEXT,
+    password_salt TEXT,
+    invite_token_hash TEXT,
+    invite_expires_at TEXT,
+    activated_at TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS staff_sessions (
+    token_hash TEXT PRIMARY KEY,
+    staff_id INTEGER NOT NULL REFERENCES staff_members(id) ON DELETE CASCADE,
+    expires_at TEXT NOT NULL,
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS staff_sessions_expiry_idx ON staff_sessions(expires_at);
 `);
 
 
@@ -270,6 +288,67 @@ const staffSchema = z.object({
   roleId: z.string().min(2).max(60),
   jobTitle: z.string().trim().min(2).max(120),
 });
+
+app.post("/api/admin/staff/:id/invite",requireAdmin,async(req,res)=>{
+  const id=Number(req.params.id);
+  if(!Number.isSafeInteger(id)||id<1) return res.status(400).json({message:"Invalid staff record."});
+  const member=database.prepare("SELECT id,name,email,status FROM staff_members WHERE id=?").get(id);
+  if(!member) return res.status(404).json({message:"Staff record not found."});
+  if(member.status!=="active") return res.status(409).json({message:"Reactivate this staff record before sending an invitation."});
+  const transport=createMailTransport();
+  if(!transport) return res.status(503).json({message:"Staff invitations require SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS and CONTACT_FROM to be configured."});
+  const token=crypto.randomBytes(32).toString("base64url");
+  const expires=new Date(Date.now()+24*60*60*1000).toISOString();
+  const now=new Date().toISOString();
+  database.prepare(`INSERT INTO staff_accounts(staff_id,invite_token_hash,invite_expires_at,created_at,updated_at)
+    VALUES(?,?,?,?,?) ON CONFLICT(staff_id) DO UPDATE SET invite_token_hash=excluded.invite_token_hash,invite_expires_at=excluded.invite_expires_at,updated_at=excluded.updated_at`)
+    .run(id,hashToken(token),expires,now,now);
+  const base=(process.env.PUBLIC_APP_URL||"").replace(/\/$/,"");
+  if(!base) return res.status(503).json({message:"Set PUBLIC_APP_URL to the deployed website URL before sending staff invitations."});
+  const inviteUrl=`${base}/staff/activate?token=${encodeURIComponent(token)}`;
+  try {
+    await transport.sendMail({from:process.env.CONTACT_FROM,to:member.email,subject:"Your Boston Picks staff portal invitation",text:`Hello ${member.name},\n\nYou have been invited to the Boston Picks staff portal. Use this secure link within 24 hours to activate your account:\n\n${inviteUrl}\n\nIf you were not expecting this invitation, contact your administrator.`});
+  } catch(error) {
+    database.prepare("UPDATE staff_accounts SET invite_token_hash=NULL,invite_expires_at=NULL,updated_at=? WHERE staff_id=?").run(new Date().toISOString(),id);
+    console.error("Staff invitation email failed.",error);
+    return res.status(502).json({message:"The invitation email could not be sent. Check SMTP settings and try again."});
+  }
+  return res.json({message:`Invitation sent to ${member.email}. The link expires in 24 hours.`});
+});
+app.post("/api/staff/auth/activate",(req,res)=>{
+  const parsed=z.object({token:z.string().min(20).max(200),password:z.string().min(14).max(200)}).safeParse(req.body);
+  if(!parsed.success) return res.status(400).json({message:"Use a valid invitation link and a password of at least 14 characters."});
+  const account=database.prepare(`SELECT a.staff_id AS staffId FROM staff_accounts a JOIN staff_members m ON m.id=a.staff_id
+    WHERE a.invite_token_hash=? AND a.invite_expires_at>? AND m.status='active'`).get(hashToken(parsed.data.token),new Date().toISOString());
+  if(!account) return res.status(400).json({message:"This invitation is invalid, expired or already used. Ask your administrator for a new invitation."});
+  const salt=crypto.randomBytes(16).toString("hex");
+  database.prepare(`UPDATE staff_accounts SET password_hash=?,password_salt=?,invite_token_hash=NULL,invite_expires_at=NULL,activated_at=?,updated_at=? WHERE staff_id=?`)
+    .run(passwordDigest(parsed.data.password,salt),salt,new Date().toISOString(),new Date().toISOString(),account.staffId);
+  return res.json({message:"Account activated. You can now sign in to the staff portal."});
+});
+app.post("/api/staff/auth/login",adminAuthLimiter,(req,res)=>{
+  const parsed=z.object({email:z.string().trim().email().max(254),password:z.string().min(1).max(200)}).safeParse(req.body);
+  if(!parsed.success) return res.status(400).json({message:"Enter your work email and password."});
+  const account=database.prepare(`SELECT a.staff_id AS staffId,a.password_hash AS passwordHash,a.password_salt AS passwordSalt,
+    m.status,m.name,m.email,m.department_id AS departmentId,m.role_id AS roleId,m.job_title AS jobTitle
+    FROM staff_accounts a JOIN staff_members m ON m.id=a.staff_id WHERE m.email=? COLLATE NOCASE AND a.activated_at IS NOT NULL`).get(parsed.data.email);
+  if(!account||account.status!=="active") return res.status(401).json({message:"Invalid credentials or inactive account."});
+  const supplied=Buffer.from(passwordDigest(parsed.data.password,account.passwordSalt),"hex");
+  const expected=Buffer.from(account.passwordHash,"hex");
+  if(supplied.length!==expected.length||!crypto.timingSafeEqual(supplied,expected)) return res.status(401).json({message:"Invalid credentials or inactive account."});
+  const token=crypto.randomBytes(32).toString("base64url"),now=new Date(),expires=new Date(now.getTime()+sessionDurationMs);
+  database.prepare("INSERT INTO staff_sessions(token_hash,staff_id,expires_at,created_at) VALUES(?,?,?,?)").run(hashToken(token),account.staffId,expires.toISOString(),now.toISOString());
+  res.setHeader("Set-Cookie",createStaffSessionCookie(token));
+  return res.json({staff:{name:account.name,email:account.email,departmentId:account.departmentId,roleId:account.roleId,jobTitle:account.jobTitle,permissions:staffRolePermissions[account.roleId]||[]},expiresAt:expires.toISOString()});
+});
+app.get("/api/staff/auth/me",requireStaff,(req,res)=>res.json({staff:{...req.staff,permissions:req.staffPermissions}}));
+app.post("/api/staff/auth/logout",(req,res)=>{
+  const token=readCookie(req,staffSessionCookieName);
+  if(token) database.prepare("DELETE FROM staff_sessions WHERE token_hash=?").run(hashToken(token));
+  res.setHeader("Set-Cookie",`${staffSessionCookieName}=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0${production?"; Secure":""}`);
+  return res.json({message:"Signed out."});
+});
+
 app.get("/api/admin/staff", requireAdmin, (_req, res) => {
   const members = database.prepare(`
     SELECT id,name,email,department_id AS departmentId,role_id AS roleId,
