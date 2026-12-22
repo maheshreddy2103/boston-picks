@@ -19,6 +19,7 @@ async function initializeCustomerTables(pool) {
     CREATE TABLE IF NOT EXISTS customer_projects(id BIGSERIAL PRIMARY KEY,customer_id BIGINT NOT NULL REFERENCES customers(id) ON DELETE CASCADE,name TEXT NOT NULL,description TEXT NOT NULL DEFAULT '',status TEXT NOT NULL DEFAULT 'planning' CHECK(status IN ('planning','in_progress','review','completed','on_hold')),progress INTEGER NOT NULL DEFAULT 0 CHECK(progress BETWEEN 0 AND 100),next_milestone TEXT NOT NULL DEFAULT '',created_at TEXT NOT NULL,updated_at TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS customer_project_updates(id BIGSERIAL PRIMARY KEY,project_id BIGINT NOT NULL REFERENCES customer_projects(id) ON DELETE CASCADE,message TEXT NOT NULL,created_at TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS customer_tickets(id BIGSERIAL PRIMARY KEY,customer_id BIGINT NOT NULL REFERENCES customers(id) ON DELETE CASCADE,subject TEXT NOT NULL,message TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'open' CHECK(status IN ('open','in_progress','resolved')),created_at TEXT NOT NULL,updated_at TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS staff_tasks(id BIGSERIAL PRIMARY KEY,staff_id BIGINT NOT NULL REFERENCES staff_members(id) ON DELETE CASCADE,title TEXT NOT NULL,description TEXT NOT NULL DEFAULT '',status TEXT NOT NULL DEFAULT 'todo' CHECK(status IN ('todo','in_progress','done')),due_date TEXT,created_at TEXT NOT NULL,updated_at TEXT NOT NULL);
   `);
 }
 function registerCustomerRoutes(app,pool) {
@@ -114,6 +115,37 @@ function registerCustomerRoutes(app,pool) {
     const r=await pool.query("UPDATE customer_projects SET status=$1,progress=$2,next_milestone=$3,updated_at=$4 WHERE id=$5 RETURNING id",[p.data.status,p.data.progress,p.data.nextMilestone,now,id]);
     if(!r.rowCount)return res.status(404).json({message:"Project not found."});
     res.json({message:"Project progress updated and visible to the customer."});
+  }catch(e){next(e);}});
+
+
+  async function requireStaff(req,res,next) {
+    try {
+      const t=readCookie(req,"bp_staff_session");
+      if(!t)return res.status(401).json({message:"Staff sign-in required."});
+      const r=await pool.query("SELECT m.id,m.name,m.email,m.job_title AS \\"jobTitle\\" FROM staff_sessions s JOIN staff_members m ON m.id=s.staff_id WHERE s.token_hash=$1 AND s.expires_at>$2 AND m.status='active'",[hash(t),new Date().toISOString()]);
+      if(!r.rows[0])return res.status(401).json({message:"Your staff session has expired."});
+      req.staff=r.rows[0];next();
+    } catch(e){next(e);}
+  }
+  app.get("/api/admin/tasks",requireAdmin,async(_req,res,next)=>{try{
+    const r=await pool.query("SELECT t.id,t.staff_id AS \\"staffId\\",m.name AS \\"staffName\\",t.title,t.description,t.status,t.due_date AS \\"dueDate\\",t.created_at AS \\"createdAt\\" FROM staff_tasks t JOIN staff_members m ON m.id=t.staff_id ORDER BY t.created_at DESC");
+    res.json({tasks:r.rows});
+  }catch(e){next(e);}});
+  app.post("/api/admin/tasks",requireAdmin,async(req,res,next)=>{try{
+    const p=z.object({staffId:z.number().int().positive(),title:z.string().trim().min(3).max(160),description:z.string().max(2000).optional().default(""),dueDate:z.string().max(30).optional().default("")}).safeParse(req.body);
+    if(!p.success)return res.status(400).json({message:"Check the task details."});
+    const now=new Date().toISOString();const r=await pool.query("INSERT INTO staff_tasks(staff_id,title,description,due_date,created_at,updated_at) SELECT id,$2,$3,NULLIF($4,''),$5,$5 FROM staff_members WHERE id=$1 AND status='active' RETURNING id",[p.data.staffId,p.data.title,p.data.description,p.data.dueDate,now]);
+    if(!r.rowCount)return res.status(404).json({message:"Active staff member not found."});res.status(201).json({id:Number(r.rows[0].id),message:"Task assigned to staff member."});
+  }catch(e){next(e);}});
+  app.get("/api/staff/tasks",requireStaff,async(req,res,next)=>{try{
+    const r=await pool.query("SELECT id,title,description,status,due_date AS \\"dueDate\\",created_at AS \\"createdAt\\" FROM staff_tasks WHERE staff_id=$1 ORDER BY CASE status WHEN 'todo' THEN 0 WHEN 'in_progress' THEN 1 ELSE 2 END,created_at DESC",[req.staff.id]);
+    res.json({staff:req.staff,tasks:r.rows});
+  }catch(e){next(e);}});
+  app.patch("/api/staff/tasks/:id",requireStaff,async(req,res,next)=>{try{
+    const p=z.object({status:z.enum(["todo","in_progress","done"])}).safeParse(req.body),id=Number(req.params.id);
+    if(!Number.isSafeInteger(id)||id<1||!p.success)return res.status(400).json({message:"Choose a valid task status."});
+    const r=await pool.query("UPDATE staff_tasks SET status=$1,updated_at=$2 WHERE id=$3 AND staff_id=$4 RETURNING id",[p.data.status,new Date().toISOString(),id,req.staff.id]);
+    if(!r.rowCount)return res.status(404).json({message:"Task not found in your workspace."});res.json({message:"Task status updated."});
   }catch(e){next(e);}});
 
 }
