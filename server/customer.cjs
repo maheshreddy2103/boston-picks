@@ -24,7 +24,7 @@ async function initializeCustomerTables(pool) {
 }
 function registerCustomerRoutes(app,pool) {
   const production=process.env.NODE_ENV==="production";
-  const setCookie=(token)=>cookieName+"="+encodeURIComponent(token)+"; Path=/; HttpOnly; SameSite=Strict; Max-Age=28800"+(production?"; Secure":"");
+  const setCookie=(token)=>cookieName+"="+encodeURIComponent(token)+"; Path=/; HttpOnly; SameSite="+(production?"None; Secure":"Lax")+"; Max-Age=28800";
   const clearCookie=()=>cookieName+"=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0"+(production?"; Secure":"");
   async function requireAdmin(req,res,next) {
     try { const t=readCookie(req,"bp_admin_session"); if(!t)return res.status(401).json({message:"Administrator sign-in required."});
