@@ -1,3 +1,4 @@
+import "./customer-portal.css";
 import { useEffect,useState,type FormEvent } from "react";
 import { ArrowRight,BriefcaseBusiness,Clock3,FileText,LifeBuoy,LogOut,ShieldCheck } from "lucide-react";
 
