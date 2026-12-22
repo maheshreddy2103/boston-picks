@@ -1659,3 +1659,23 @@ body {
 .notification-state { color: #d5cec7; background: #262a30; }
 .notification-sent { color: #c5f0d7; background: #173324; }
 .notification-failed { color: #ffd8cf; background: #301a17; }
+
+
+/* Reusable portfolio and editorial examples — aligned with the existing dark/orange theme. */
+.showcase-section { background: #111418; }
+.showcase-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px; margin-top: 34px; }
+.showcase-card { min-width: 0; overflow: hidden; color: #f5f2ee; background: #171a1f; border: 1px solid #30343a; text-decoration: none; transition: transform .25s ease, border-color .25s ease, background .25s ease; }
+.showcase-card:hover { transform: translateY(-4px); border-color: #805033; background: #202329; }
+.showcase-image { position: relative; height: 220px; overflow: hidden; background: #202329; }
+.showcase-image img { width: 100%; height: 100%; object-fit: cover; transition: transform .45s ease; }
+.showcase-card:hover .showcase-image img { transform: scale(1.04); }
+.showcase-image > span { position: absolute; left: 14px; bottom: 14px; padding: 7px 9px; color: #17120e; background: #ff9a57; font-size: 10px; font-weight: 800; letter-spacing: .1em; }
+.showcase-copy { padding: 22px; }
+.showcase-copy > small { color: #ff9a57; font-size: 11px; font-weight: 750; letter-spacing: .12em; text-transform: uppercase; }
+.showcase-copy h3 { margin: 11px 0 9px; color: #f5f2ee; font: 700 21px/1.25 "Manrope", sans-serif; }
+.showcase-copy p { min-height: 72px; margin: 0 0 18px; color: #b7b2ac; font-size: 15px; line-height: 1.65; }
+.showcase-disclaimer { margin: 18px 0 0; color: #b7b2ac; font-size: 13px; line-height: 1.6; }
+.sample-note-section { padding: 22px 0; background: #241a14; border-block: 1px solid #55351f; }
+.sample-note-section p { margin: 0; color: #f5dccb; font-size: 14px; line-height: 1.7; }
+@media (max-width: 900px) { .showcase-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 620px) { .showcase-grid { grid-template-columns: 1fr; } .showcase-image { height: 205px; } .showcase-copy p { min-height: 0; } }
