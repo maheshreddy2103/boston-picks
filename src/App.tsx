@@ -13,7 +13,7 @@ import {
   X,
 } from "lucide-react";
 import { Link, Route, Routes, useLocation } from "react-router-dom";
-import { pages, productLinks, portfolioItems, insightItems, type SitePage } from "./data";
+import { pages, productLinks, portfolioItems, insightItems, industryItems, type SitePage } from "./data";
 
 const imageOptions = {
   hero: "https://images.unsplash.com/photo-1497366754035-f200968a6e72?auto=format&fit=crop&w=2200&q=90",
@@ -164,9 +164,9 @@ function Header() {
           ])}
           {dropdown("Products", productLinks)}
           {dropdown("Industries", [
-            { label: "Public sector", to: "/industries", detail: "Government, municipalities and institutions" },
-            { label: "Enterprise & industry", to: "/industries", detail: "Manufacturing, infrastructure and corporate" },
-            { label: "Education & research", to: "/industries", detail: "Universities and research organisations" },
+            { label: "Public sector", to: "/industries/public-sector", detail: "Government, municipalities and institutions" },
+            { label: "Enterprise & industry", to: "/industries/enterprise", detail: "Manufacturing, infrastructure and corporate" },
+            { label: "Education & research", to: "/industries/education", detail: "Universities and research organisations" },
           ])}
           <Link to="/our-work">Our work</Link>
           <Link to="/insights">Insights</Link>
@@ -196,6 +196,7 @@ function Header() {
           <Link to="/products">Products</Link>
           {productLinks.map((item) => <Link className="mobile-sub-link" to={item.to} key={item.to}>{item.label}</Link>)}
           <Link to="/industries">Industries</Link>
+          {industryItems.map((item) => <Link className="mobile-sub-link" to={item.path} key={item.path}>{item.title}</Link>)}
           <Link to="/our-work">Our work</Link>
           <Link to="/technology">Technology</Link>
           <Link to="/insights">Insights</Link>
@@ -720,12 +721,13 @@ function RelatedLinks({ page }: { page: SitePage }) {
   );
 }
 
-function ShowcaseListing({ type }: { type: "work" | "insights" }) {
-  const items = type === "work" ? portfolioItems : insightItems;
-  const title = type === "work" ? "Demonstration project examples" : "Editorial starter articles";
+function ShowcaseListing({ type }: { type: "work" | "insights" | "industries" }) {
+  const items = type === "work" ? portfolioItems : type === "insights" ? insightItems : industryItems;
+  const title = type === "work" ? "Demonstration project examples" : type === "insights" ? "Editorial starter articles" : "Explore industry capabilities";
   const copy = type === "work"
     ? "Use these sample layouts to see how future case studies can be presented. Replace each example with approved project details, images and evidence."
-    : "These starter articles demonstrate the editorial structure. Expand and review each draft before publishing.";
+    : type === "insights" ? "These starter articles demonstrate the editorial structure. Expand and review each draft before publishing."
+    : "Explore how the service portfolio can be considered in different operating contexts. These are capability overviews, not claims of completed sector work.";
   return (
     <section className="showcase-section section-pad">
       <div className="page-width">
@@ -744,6 +746,23 @@ function ShowcaseListing({ type }: { type: "work" | "insights" }) {
   );
 }
 
+function FAQSection() {
+  const faqs = [
+    ["How does a project usually begin?", "We start with a conversation about the organisation, users, goals and constraints. A scope and proposal are prepared once the requirements are understood."],
+    ["How are timelines and costs decided?", "They depend on the confirmed scope, integrations, content, approvals and delivery requirements. We provide estimates after discovery rather than promising a generic timeline."],
+    ["Can services be combined?", "Yes. Software, creative, marketing and automation capabilities can be considered together when they support the same project objective."],
+    ["Do you provide ongoing support?", "Support and maintenance can be included when agreed in the proposal, with responsibilities and response expectations defined in writing."],
+  ];
+  return (
+    <section className="faq-section section-pad">
+      <div className="page-width faq-grid">
+        <div><Eyebrow>Frequently asked questions</Eyebrow><h2>Good questions make better projects.</h2><p>Here are a few practical points to help start a conversation.</p></div>
+        <div className="faq-list">{faqs.map(([question, answer]) => <details key={question}><summary>{question}<ChevronDown size={17} /></summary><p>{answer}</p></details>)}</div>
+      </div>
+    </section>
+  );
+}
+
 function DetailPage({ page }: { page: SitePage }) {
   return (
     <>
@@ -752,9 +771,11 @@ function DetailPage({ page }: { page: SitePage }) {
         <PageHero page={page} />
         {page.path === "/our-work" || page.path === "/projects" ? <ShowcaseListing type="work" /> : null}
         {page.path === "/insights" ? <ShowcaseListing type="insights" /> : null}
-        {page.path !== "/our-work" && page.path !== "/projects" && page.path !== "/insights" ? <FeatureGrid page={page} /> : null}
+        {page.path === "/industries" ? <ShowcaseListing type="industries" /> : null}
+        {page.path !== "/our-work" && page.path !== "/projects" && page.path !== "/insights" && page.path !== "/industries" && page.path !== "/industries" && page.path !== "/industries" ? <FeatureGrid page={page} /> : null}
         {page.path !== "/our-work" && page.path !== "/projects" && page.path !== "/insights" ? <Applications page={page} /> : null}
         {page.path !== "/our-work" && page.path !== "/projects" && page.path !== "/insights" ? <RelatedLinks page={page} /> : null}
+        {page.path !== "/our-work" && page.path !== "/projects" && page.path !== "/insights" && page.path !== "/industries" ? <FAQSection /> : null}
         {page.note && <section className="sample-note-section"><div className="page-width"><p>{page.note}</p></div></section>}
         <section className="detail-cta">
           <div className="page-width detail-cta-inner">
