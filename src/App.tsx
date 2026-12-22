@@ -1087,6 +1087,58 @@ function LeadsAdminPage() {
 }
 
 
+function StaffPortalPage() {
+  const location=useLocation();
+  const [email,setEmail]=useState("");
+  const [password,setPassword]=useState("");
+  const [confirm,setConfirm]=useState("");
+  const [token,setToken]=useState(new URLSearchParams(location.search).get("token")||"");
+  const [staff,setStaff]=useState<{name:string;email:string;jobTitle:string;departmentId:string;roleId:string;permissions:string[]}|null>(null);
+  const [error,setError]=useState("");
+  const [notice,setNotice]=useState("");
+  const [loading,setLoading]=useState(false);
+  const activating=location.pathname==="/staff/activate";
+  async function submit(event:FormEvent<HTMLFormElement>) {
+    event.preventDefault();setError("");setNotice("");setLoading(true);
+    try {
+      if(activating) {
+        if(password!==confirm) throw new Error("The passwords do not match.");
+        const response=await fetch("/api/staff/auth/activate",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({token,password})});
+        const payload=await readApiJson<{message?:string}>(response);
+        if(!response.ok) throw new Error(payload.message||"Account activation failed.");
+        setNotice(payload.message||"Account activated.");setPassword("");setConfirm("");
+      } else {
+        const response=await fetch("/api/staff/auth/login",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({email,password})});
+        const payload=await readApiJson<{message?:string;staff?:typeof staff}>(response);
+        if(!response.ok||!payload.staff) throw new Error(payload.message||"Staff sign-in failed.");
+        setStaff(payload.staff);setPassword("");
+      }
+    } catch(reason) {setError(reason instanceof Error?reason.message:"Unable to complete the request.");}
+    finally {setLoading(false);}
+  }
+  async function signOut() {
+    await fetch("/api/staff/auth/logout",{method:"POST",credentials:"same-origin"});
+    setStaff(null);setEmail("");setNotice("You have signed out.");
+  }
+  if(staff) return <main className="portal-access page-width">
+    <div className="portal-access-heading"><Eyebrow>Staff workspace</Eyebrow><h1>Welcome, {staff.name}.</h1><p>{staff.jobTitle} · {staff.departmentId.replaceAll("_"," ")}</p></div>
+    <section className="business-panel"><h2>Your role permissions</h2><p>Your workspace access is determined by the permissions assigned to your job role.</p><div className="business-feature-list">{staff.permissions.map((permission)=><span key={permission}>{permission}</span>)}</div><p className="business-module-state">Your personal staff dashboard is active. Project and task workspaces will appear as those modules are released.</p><button className="button button-dark" onClick={()=>void signOut()}>Sign out</button></section>
+  </main>;
+  return <main className="portal-access page-width">
+    <section className="admin-login">
+      <div className="admin-logo"><Logo /></div><Eyebrow>{activating?"Secure account setup":"Employee access"}</Eyebrow>
+      <h1>{activating?"Activate your staff account":"Staff sign in"}</h1>
+      <p>{activating?"Create a private password to activate the invitation sent to your work email.":"Use the work email and password created from your organisation invitation."}</p>
+      <form className="admin-login-form" onSubmit={submit}>
+        {activating?<><label>Invitation token<input required value={token} onChange={(event)=>setToken(event.target.value)} /></label><label>Create password<input required type="password" minLength={14} maxLength={200} autoComplete="new-password" value={password} onChange={(event)=>setPassword(event.target.value)} /></label><label>Confirm password<input required type="password" minLength={14} maxLength={200} autoComplete="new-password" value={confirm} onChange={(event)=>setConfirm(event.target.value)} /></label></>:<><label>Work email<input required type="email" autoComplete="username" value={email} onChange={(event)=>setEmail(event.target.value)} /></label><label>Password<input required type="password" autoComplete="current-password" value={password} onChange={(event)=>setPassword(event.target.value)} /></label></>}
+        <button className="button button-dark" disabled={loading}>{loading?(activating?"Activating…":"Signing in…"):(activating?"Activate account":"Sign in")} <ArrowRight size={16}/></button>
+      </form>
+      {error&&<p className="admin-error" role="alert">{error}</p>}{notice&&<p className="admin-success" role="status">{notice}</p>}
+      <p className="admin-security-note">Staff access is invitation-only. Passwords must contain at least 14 characters.</p>
+    </section>
+  </main>;
+}
+
 function PortalAccessPage() {
   return (
     <>
@@ -1151,7 +1203,7 @@ function StaffManagementPanel() {
       {loading&&<p>Loading staff records…</p>}
       {members.map((member)=><article className="business-activity" key={member.id}>
         <div><strong>{member.name}</strong><span>{member.jobTitle} · {staffDepartments.find((d)=>d.id===member.departmentId)?.name||member.departmentId}</span><span>{member.email}</span></div>
-        <div className="business-staff-actions"><small className={member.status==="active"?"staff-active":"staff-inactive"}>{member.status}</small><button type="button" className="button button-outline" onClick={()=>void toggleStatus(member)}>{member.status==="active"?"Deactivate":"Reactivate"}</button></div>
+        <div className="business-staff-actions"><small className={member.status==="active"?"staff-active":"staff-inactive"}>{member.status}</small>{member.status==="active"&&<button type="button" className="button button-outline" onClick={async()=>{setError("");setNotice("");try{const response=await fetch(`/api/admin/staff/${member.id}/invite`,{method:"POST",credentials:"same-origin"});const payload=await readApiJson<{message?:string}>(response);if(!response.ok)throw new Error(payload.message||"Unable to send invitation.");setNotice(payload.message||"Invitation sent.");}catch(reason){setError(reason instanceof Error?reason.message:"Unable to send invitation.");}}}>Send invitation</button>}<button type="button" className="button button-outline" onClick={()=>void toggleStatus(member)}>{member.status==="active"?"Deactivate":"Reactivate"}</button></div>
       </article>)}
       {!loading&&!members.length&&<p>No staff records yet. Add the first team member using the form.</p>}
     </section>
@@ -1284,7 +1336,8 @@ function RoutedPage() {
   if (location.pathname === "/") return <Home />;
   if (location.pathname === "/admin/leads") return <LeadsAdminPage />;
   if (location.pathname === "/admin") return <BusinessDashboardPage />;
-  if (location.pathname === "/portal" || location.pathname === "/staff/login" || location.pathname === "/client/login") return <PortalAccessPage />;
+  if (location.pathname === "/portal" || location.pathname === "/client/login") return <PortalAccessPage />;
+  if (location.pathname === "/staff/login" || location.pathname === "/staff/activate") return <StaffPortalPage />;
   if (location.pathname === "/contact") return <ContactPage />;
   if (location.pathname === "/products") return <ProductIndex />;
   if (page) return <DetailPage page={page} />;
