@@ -13,11 +13,11 @@ import {
   X,
 } from "lucide-react";
 import { Link, Route, Routes, useLocation } from "react-router-dom";
-import { pages, productLinks, type SitePage } from "./data";
+import { pages, productLinks, portfolioItems, insightItems, type SitePage } from "./data";
 
 const imageOptions = {
   hero: "https://images.unsplash.com/photo-1497366754035-f200968a6e72?auto=format&fit=crop&w=2200&q=90",
-  office: "https://images.unsplash.com/photo-1497366754035-f200968a6e72?auto=format&fit=crop&w=1500&q=85",
+  office: "https://images.unsplash.com/photo-1497366216548-37526070297c?auto=format&fit=crop&w=1500&q=85",
   team: "https://images.unsplash.com/photo-1521737711867-e3b97375f902?auto=format&fit=crop&w=1400&q=85",
   technology: "https://images.unsplash.com/photo-1518770660439-4636190af475?auto=format&fit=crop&w=1400&q=85",
   digital: "https://images.unsplash.com/photo-1552664730-d307ca884978?auto=format&fit=crop&w=1400&q=85",
@@ -251,7 +251,7 @@ function Footer() {
         <div className="footer-brand">
           <Logo light />
           <p>Transforming ideas into intelligent solutions for a better future.</p>
-          <span className="footer-location"><Compass size={15} /> Chennai, Tamil Nadu, India</span>
+          <span className="footer-location"><Compass size={15} /> Technology and digital solutions</span>
         </div>
         <div className="footer-column">
           <h3>Explore</h3>
@@ -364,7 +364,7 @@ function Home() {
             <div className="intro-copy">
               <Eyebrow>About Boston Picks</Eyebrow>
               <h2>Ideas are only valuable<br /><span>when they move forward.</span></h2>
-              <p>Boston Picks is a technology company based in Chennai, working across software, digital services, AI and automation to help organisations turn complex challenges into practical solutions.</p>
+              <p>Boston Picks works across software, digital services, AI and automation to help organisations turn complex challenges into practical solutions.</p>
               <Link to="/about" className="text-link">Get to know us <ArrowRight size={17} /></Link>
             </div>
             <div className="intro-image-wrap">
@@ -513,7 +513,25 @@ function Home() {
           </div>
         </section>
 
-        <section className="project-preview section-pad">
+
+        <section className="showcase-section section-pad">
+          <div className="page-width">
+            <div className="offer-heading">
+              <SectionTitle eyebrow="Selected examples" title="See how an idea can take shape." copy="These demonstration concepts show the kinds of work this website can present. Replace them with approved project stories when ready." />
+              <ButtonLink to="/our-work" variant="outline">Explore all work</ButtonLink>
+            </div>
+            <div className="showcase-grid">
+              {portfolioItems.map((item) => (
+                <Link to={item.path} className="showcase-card" key={item.path}>
+                  <div className="showcase-image"><img src={item.image} alt={item.imageAlt} loading="lazy" /><span>{item.status}</span></div>
+                  <div className="showcase-copy"><small>{item.category}</small><h3>{item.title}</h3><p>{item.summary}</p><span className="card-link">View example <ArrowRight size={15} /></span></div>
+                </Link>
+              ))}
+            </div>
+            <p className="showcase-disclaimer">All examples are illustrative placeholders, not claims of completed client work or measured results.</p>
+          </div>
+        </section>
+\n        <section className="project-preview section-pad">
           <div className="page-width project-grid">
             <div className="project-copy">
               <Eyebrow light>Projects & deployments</Eyebrow>
@@ -604,27 +622,15 @@ function Home() {
               <SectionTitle eyebrow="Ideas in motion" title="Perspectives for a changing business landscape." />
               <Link to="/insights" className="text-link">Visit insights <ArrowRight size={17} /></Link>
             </div>
-            <div className="insights-grid">
-              <Link to="/insights" className="insight-card">
-                <ImageFrame src={imageOptions.technology} alt="Digital technology hardware" />
-                <span className="insight-category">SOFTWARE DELIVERY</span>
-                <h3>Why clear requirements are the start of every successful build.</h3>
-                <span className="card-link">Explore this topic <ArrowRight size={15} /></span>
-              </Link>
-              <Link to="/insights" className="insight-card">
-                <ImageFrame src={imageOptions.digital} alt="Business team in a strategy discussion" />
-                <span className="insight-category">DIGITAL TRANSFORMATION</span>
-                <h3>Making digital programmes work better for organisations.</h3>
-                <span className="card-link">Explore this topic <ArrowRight size={15} /></span>
-              </Link>
-              <Link to="/insights" className="insight-card insight-card-text">
-                <div className="insight-quote-mark">“</div>
-                <span className="insight-category">BUSINESS INNOVATION</span>
-                <h3>Good technology starts by listening to the people who use it.</h3>
-                <span className="card-link">Explore our thinking <ArrowRight size={15} /></span>
-              </Link>
+            <div className="showcase-grid">
+              {insightItems.slice(0, 3).map((item) => (
+                <Link to={item.path} className="showcase-card" key={item.path}>
+                  <div className="showcase-image"><img src={item.image} alt={item.imageAlt} loading="lazy" /><span>{item.status}</span></div>
+                  <div className="showcase-copy"><small>{item.category}</small><h3>{item.title}</h3><p>{item.summary}</p><span className="card-link">Read sample article <ArrowRight size={15} /></span></div>
+                </Link>
+              ))}
             </div>
-            <p className="small-note">Editorial topics shown as areas of focus. No company news articles are represented as published.</p>
+            <p className="showcase-disclaimer">Sample editorial drafts are provided as editable starting points. Review and approve before publication.</p>
           </div>
         </section>
 
@@ -720,6 +726,30 @@ function RelatedLinks({ page }: { page: SitePage }) {
   );
 }
 
+function ShowcaseListing({ type }: { type: "work" | "insights" }) {
+  const items = type === "work" ? portfolioItems : insightItems;
+  const title = type === "work" ? "Demonstration project examples" : "Editorial starter articles";
+  const copy = type === "work"
+    ? "Use these sample layouts to see how future case studies can be presented. Replace each example with approved project details, images and evidence."
+    : "These starter articles demonstrate the editorial structure. Expand and review each draft before publishing.";
+  return (
+    <section className="showcase-section section-pad">
+      <div className="page-width">
+        <SectionTitle eyebrow={type === "work" ? "Portfolio examples" : "Insights library"} title={title} copy={copy} />
+        <div className="showcase-grid">
+          {items.map((item) => (
+            <Link to={item.path} className="showcase-card" key={item.path}>
+              <div className="showcase-image"><img src={item.image} alt={item.imageAlt} loading="lazy" /><span>{item.status}</span></div>
+              <div className="showcase-copy"><small>{item.category}</small><h3>{item.title}</h3><p>{item.summary}</p><span className="card-link">{type === "work" ? "View example" : "Read article"} <ArrowRight size={15} /></span></div>
+            </Link>
+          ))}
+        </div>
+        <p className="showcase-disclaimer">Placeholder content is clearly labelled and must be replaced or approved before public use.</p>
+      </div>
+    </section>
+  );
+}
+
 function DetailPage({ page }: { page: SitePage }) {
   return (
     <>
@@ -727,9 +757,9 @@ function DetailPage({ page }: { page: SitePage }) {
       <main>
         <PageHero page={page} />
         <FeatureGrid page={page} />
-        <Applications page={page} />
-        <RelatedLinks page={page} />
-        <section className="detail-cta">
+        {page.path !== "/our-work" && page.path !== "/projects" && page.path !== "/insights" ? <Applications page={page} /> : null}
+        {page.path !== "/our-work" && page.path !== "/projects" && page.path !== "/insights" ? <RelatedLinks page={page} /> : null}
+        {page.note && <section className="sample-note-section"><div className="page-width"><p>{page.note}</p></div></section>}\n        <section className="detail-cta">
           <div className="page-width detail-cta-inner">
             <div><Eyebrow>Make it specific to your needs</Eyebrow><h2>Let’s talk about your project.</h2></div>
             <ButtonLink to="/contact" variant="dark">Request a proposal</ButtonLink>
@@ -1033,7 +1063,7 @@ function ContactPage() {
     navLabel: "Contact us",
     title: "Contact Boston Picks | Chennai, India",
     description:
-      "Contact Boston Picks in Chennai for product demonstrations, government projects, corporate partnerships and research collaborations.",
+      "Contact Boston Picks for product demonstrations, government projects, corporate partnerships and research collaborations.",
     eyebrow: "Start a conversation",
     headline: "What technology or business challenge can we help you explore?",
     intro:
@@ -1054,7 +1084,7 @@ function ContactPage() {
               <Eyebrow>Contact Boston Picks</Eyebrow>
               <h1>Let’s talk about<br /><em>what’s possible.</em></h1>
               <p>{page.intro}</p>
-              <div className="contact-location"><span className="location-icon"><Compass size={18} /></span><div><b>Based in Chennai</b><span>Tamil Nadu, India</span></div></div>
+              <div className="contact-location"><span className="location-icon"><Compass size={18} /></span><div><b>Let’s connect</b><span>Serving organisations and partners</span></div></div>
               <p className="contact-privacy">Your details are used only to respond to your enquiry. We don’t publish customer information or share it as a testimonial.</p>
             </div>
             <div className="contact-form-card">
