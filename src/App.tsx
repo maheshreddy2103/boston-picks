@@ -20,6 +20,7 @@ import { Link, Route, Routes, useLocation } from "react-router-dom";
 import { pages, productLinks, portfolioItems, insightItems, industryItems, type SitePage } from "./data";
 import { staffDepartments } from "./portalRoles";
 import { CustomerAdminPanel, CustomerPortalPage, StaffTaskAdminPanel, StaffWorkspace } from "./CustomerPortal";
+import "./header-account.css";
 
 const imageOptions = {
   hero: "https://images.unsplash.com/photo-1497366754035-f200968a6e72?auto=format&fit=crop&w=2200&q=90",
