@@ -1786,3 +1786,25 @@ body {
 .business-staff-form .button{justify-self:start;margin-top:4px}
 @media(max-width:900px){.business-staff-layout{grid-template-columns:1fr}}
 @media(max-width:560px){.business-staff-actions{align-items:flex-end;flex-direction:column}.business-staff-actions .button{font-size:11px;padding:8px 10px}}
+
+/* Unified Admin Workspace helpers */
+.ws-stack { display:grid; gap:18px; }
+.ws-nav-list { display:flex; flex-direction:column; gap:3px; overflow-y:auto; padding-right:2px; }
+.ws-user-chip { padding:10px 12px; margin-bottom:8px; border-radius:7px; background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.1); display:grid; gap:2px; }
+.ws-user-chip strong { font-size:12px; color:#fff; }
+.ws-user-chip small { font-size:10px; color:#c9c1be; }
+.ws-inline-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; margin-top:12px; align-items:end; }
+.ws-inline-grid label { display:grid; gap:4px; font-size:11px; font-weight:700; color:#252122; }
+.ws-inline-grid input,.ws-inline-grid select,.ws-inline-form input,.ws-inline-form select { padding:8px 10px; border:1px solid #dfd7d2; border-radius:6px; background:#fff; color:#252122; font-size:12px; }
+.ws-span-all { grid-column:1/-1; }
+.ws-actions { grid-column:1/-1; display:flex; flex-wrap:wrap; align-items:center; gap:10px; }
+.ws-inline-form { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-top:10px; }
+.ws-inline-form input { flex:1 1 200px; }
+.ws-history-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; margin-top:14px; }
+.ws-history-grid > div { padding:12px; background:#faf8f6; border:1px solid #e7e1dd; border-radius:6px; }
+.ws-history-grid p { margin:6px 0 0; font-size:12px; }
+.ws-login-tabs { display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-top:18px; background:#181516; padding:4px; border-radius:6px; border:1px solid #383233; }
+.ws-login-tabs button { padding:9px; border:0; border-radius:4px; background:transparent; color:#c4bcba; font-size:12px; font-weight:700; cursor:pointer; }
+.ws-login-tabs button.active { background:#d34d2b; color:#fff; }
+.ws-link-btn { background:none; border:0; padding:0; color:#e5623e; font-size:inherit; font-weight:600; cursor:pointer; text-decoration:underline; }
+@media(max-width:780px){.ws-inline-grid,.ws-history-grid{grid-template-columns:1fr}}

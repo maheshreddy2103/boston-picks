@@ -52,7 +52,7 @@ function registerCustomerRoutes(app,pool,{requireStaff,requireStaffAnyPermission
   }
   async function requireClient(req,res,next) {
     try { const t=readCookie(req,cookieName); if(!t)return res.status(401).json({message:"Customer sign-in required."});
-      const r=await pool.query("SELECT c.id,c.name,c.organisation,c.email FROM customer_sessions s JOIN customers c ON c.id=s.customer_id WHERE s.token_hash=$1 AND s.expires_at>$2 AND c.status='active'",[hash(t),new Date().toISOString()]);
+      const r=await pool.query("SELECT c.id,c.name,c.organisation,c.email,c.phone,c.address,c.email_notifications AS \"emailNotifications\" FROM customer_sessions s JOIN customers c ON c.id=s.customer_id WHERE s.token_hash=$1 AND s.expires_at>$2 AND c.status='active'",[hash(t),new Date().toISOString()]);
       if(!r.rows[0])return res.status(401).json({message:"Your session has expired. Please sign in again."}); req.customer=r.rows[0]; next();
     } catch(e){next(e);}
   }
@@ -114,7 +114,7 @@ function registerCustomerRoutes(app,pool,{requireStaff,requireStaffAnyPermission
   app.get("/api/client/portal",requireClient,async(req,res,next)=>{try{
     const [p,m,u,t,tm]=await Promise.all([
       pool.query("SELECT id,name,description,status,progress,next_milestone AS \"nextMilestone\",updated_at AS \"updatedAt\" FROM customer_projects WHERE customer_id=$1 ORDER BY updated_at DESC",[req.customer.id]),
-      pool.query("SELECT m.id,m.project_id AS \"projectId\",m.title,m.description,m.due_date AS \"dueDate\",m.status,m.updated_at AS \"updatedAt\" FROM customer_project_milestones m JOIN customer_projects p ON p.id=m.project_id WHERE p.customer_id=$1 ORDER BY m.due_date NULLS LAST,m.id",[req.customer.id]),
+      pool.query("SELECT m.id,m.project_id AS \"projectId\",m.title,m.description,m.due_date AS \"dueDate\",m.status,m.customer_approval_status AS \"approvalStatus\",m.customer_approval_note AS \"approvalNote\",m.customer_approved_at AS \"approvedAt\",m.updated_at AS \"updatedAt\" FROM customer_project_milestones m JOIN customer_projects p ON p.id=m.project_id WHERE p.customer_id=$1 ORDER BY m.due_date NULLS LAST,m.id",[req.customer.id]),
       pool.query("SELECT u.id,u.project_id AS \"projectId\",p.name AS \"projectName\",u.message,u.created_at AS \"createdAt\" FROM customer_project_updates u JOIN customer_projects p ON p.id=u.project_id WHERE p.customer_id=$1 ORDER BY u.created_at DESC LIMIT 30",[req.customer.id]),
       pool.query("SELECT id,subject,message,status,created_at AS \"createdAt\",updated_at AS \"updatedAt\" FROM customer_tickets WHERE customer_id=$1 ORDER BY created_at DESC LIMIT 30",[req.customer.id]),
       pool.query("SELECT m.id,m.ticket_id AS \"ticketId\",m.author_type AS \"authorType\",m.author_name AS \"authorName\",m.message,m.created_at AS \"createdAt\" FROM customer_ticket_messages m JOIN customer_tickets t ON t.id=m.ticket_id WHERE t.customer_id=$1 ORDER BY m.created_at",[req.customer.id])

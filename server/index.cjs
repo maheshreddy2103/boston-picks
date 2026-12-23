@@ -10,6 +10,7 @@ const nodemailer = require("nodemailer");
 const { z } = require("zod");
 const { pool, initializeDatabase } = require("./db.cjs");
 const { initializeCustomerTables, registerCustomerRoutes } = require("./customer.cjs");
+const { initializePlatformSchema, registerPlatformRoutes } = require("./platform.cjs");
 
 const app = express();
 const port = Number(process.env.PORT || 3001);
@@ -82,6 +83,12 @@ function createMailTransport() {
 
 const staffRolePermissions = {
   super_admin: ["*"],
+  admin: ["dashboard.read", "leads.read", "leads.manage", "leads.assign", "clients.read", "clients.manage", "projects.read", "projects.manage", "projects.assign", "milestones.manage", "tasks.read", "tasks.assign", "tasks.manage", "staff.read", "staff.manage", "roles.manage", "documents.read", "documents.manage", "content.manage", "portfolio.manage", "finance.overview", "invoices.manage", "expenses.manage", "reports.read", "tickets.manage", "support.manage", "settings.manage", "logs.read"],
+  department_head: ["dashboard.read", "leads.read", "leads.assign", "clients.read", "projects.read", "projects.manage", "projects.assign", "milestones.manage", "tasks.read", "tasks.assign", "staff.read", "documents.read", "documents.manage", "reports.read", "tickets.manage", "support.manage"],
+  team_lead: ["dashboard.read", "clients.read", "projects.read", "projects.manage", "milestones.manage", "tasks.read", "tasks.assign", "tasks.manage", "staff.read", "documents.read", "documents.manage", "tickets.manage"],
+  employee: ["dashboard.read", "projects.read", "documents.read", "tickets.manage"],
+  hr: ["dashboard.read", "staff.read", "staff.manage", "tasks.read", "tasks.assign", "reports.read"],
+  finance: ["dashboard.read", "clients.read", "finance.overview", "invoices.manage", "expenses.manage", "reports.read", "documents.read"],
   director: ["company.overview", "departments.overview", "reports.read", "approvals.manage"],
   operations_manager: ["projects.read", "projects.assign", "staff.read", "workflows.manage", "reports.read"],
   project_manager: ["projects.read", "projects.manage", "tasks.assign", "clients.read", "milestones.manage"],
@@ -131,7 +138,7 @@ const staffRolePermissions = {
 const staffDepartments = {
   leadership: {
     name: "Leadership & Operations",
-    roles: ["director", "operations_manager", "project_manager", "hr_manager", "hr_executive"],
+    roles: ["admin", "department_head", "team_lead", "employee", "hr", "finance", "director", "operations_manager", "project_manager", "hr_manager", "hr_executive"],
   },
   web_software: {
     name: "Web & Software Development",
@@ -266,7 +273,7 @@ app.use((req, res, next) => {
     res.setHeader("Access-Control-Allow-Origin", origin);
     res.setHeader("Access-Control-Allow-Credentials", "true");
     res.setHeader("Vary", "Origin");
-    res.setHeader("Access-Control-Allow-Methods", "GET,POST,PATCH,DELETE,OPTIONS");
+    res.setHeader("Access-Control-Allow-Methods", "GET,POST,PATCH,PUT,DELETE,OPTIONS");
     res.setHeader("Access-Control-Allow-Headers", "Content-Type");
     if (req.method === "OPTIONS") return res.sendStatus(204);
   }
@@ -276,7 +283,12 @@ app.use((req, res, next) => {
   return next();
 });
 
-app.use(express.json({ limit: "20kb" }));
+app.use((req, res, next) => {
+  if (req.method === "POST" && (req.path === "/api/workspace/documents" || req.path === "/api/client/documents")) {
+    return next();
+  }
+  return express.json({ limit: "20kb" })(req, res, next);
+});
 
 async function requireAdmin(req, res, next) {
   try {
@@ -1019,6 +1031,9 @@ app.patch("/api/admin/leads/:id", adminAuthLimiter, requireAdmin, async (req, re
 // Customer account, invitation and project portal routes
 registerCustomerRoutes(app, pool, { requireStaff, requireStaffAnyPermission });
 
+// Unified platform workspace, documents, finance, catalog, content, reports & reset routes
+registerPlatformRoutes(app, pool, { staffRolePermissions, staffDepartments });
+
 // Error handling
 app.use((error, _req, res, _next) => {
   if (error?.type === "entity.parse.failed") {
@@ -1049,6 +1064,7 @@ async function startServer() {
   try {
     await initializeDatabase();
     await initializeCustomerTables(pool);
+    await initializePlatformSchema(pool);
     await bootstrapAdmin();
     await pruneExpiredLeads();
 
