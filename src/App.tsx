@@ -1,6 +1,9 @@
+const API_BASE = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/$/, "");
+const CUSTOMER_PORTAL_URL = (import.meta.env.VITE_CUSTOMER_APP_URL || "https://maheshreddy2103.github.io/Boston-customer/").replace(/\/?$/, "/");
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import {
   ArrowDownRight,
+  LayoutDashboard,
   ArrowRight,
   ArrowUpRight,
   Check,
@@ -13,11 +16,13 @@ import {
   X,
 } from "lucide-react";
 import { Link, Route, Routes, useLocation } from "react-router-dom";
-import { pages, productLinks, type SitePage } from "./data";
+import { pages, productLinks, portfolioItems, insightItems, industryItems, type SitePage } from "./data";
+import { UnifiedAdminWorkspace, type WorkspaceUser } from "./AdminWorkspace";
+import "./header-account.css";
 
 const imageOptions = {
   hero: "https://images.unsplash.com/photo-1497366754035-f200968a6e72?auto=format&fit=crop&w=2200&q=90",
-  office: "https://images.unsplash.com/photo-1497366754035-f200968a6e72?auto=format&fit=crop&w=1500&q=85",
+  office: "https://images.unsplash.com/photo-1497366216548-37526070297c?auto=format&fit=crop&w=1500&q=85",
   team: "https://images.unsplash.com/photo-1521737711867-e3b97375f902?auto=format&fit=crop&w=1400&q=85",
   technology: "https://images.unsplash.com/photo-1518770660439-4636190af475?auto=format&fit=crop&w=1400&q=85",
   digital: "https://images.unsplash.com/photo-1552664730-d307ca884978?auto=format&fit=crop&w=1400&q=85",
@@ -73,12 +78,6 @@ function Seo({ page }: { page?: SitePage }) {
       name: "Boston Picks",
       description,
       url: window.location.origin,
-      address: {
-        "@type": "PostalAddress",
-        addressLocality: "Chennai",
-        addressRegion: "Tamil Nadu",
-        addressCountry: "IN",
-      },
     };
     let jsonLd = document.getElementById("organization-schema");
     if (!jsonLd) {
@@ -113,7 +112,7 @@ function Analytics() {
       const params = new URLSearchParams();
       if (gaId) params.set("ga", gaId);
       if (gtmId) params.set("gtm", gtmId);
-      analyticsScript.src = `/analytics-init.js?${params.toString()}`;
+      analyticsScript.src = `${import.meta.env.BASE_URL}analytics-init.js?${params.toString()}`;
       analyticsScript.async = true;
       document.head.appendChild(analyticsScript);
     }
@@ -125,7 +124,7 @@ function Analytics() {
 function Logo({ light = false }: { light?: boolean }) {
   return (
     <Link className={`brand${light ? " brand-light" : ""}`} to="/" aria-label="Boston Picks home">
-      <img className="brand-mark" src="/boston-picks-mark.png" alt="" aria-hidden="true" />
+      <img className="brand-mark" src={`${import.meta.env.BASE_URL}boston-picks-mark-light.svg`} alt="" aria-hidden="true" />
       <span className="brand-word">
         Boston <span>Picks</span>
       </span>
@@ -170,17 +169,16 @@ function Header() {
           ])}
           {dropdown("Products", productLinks)}
           {dropdown("Industries", [
-            { label: "Public sector", to: "/industries", detail: "Government, municipalities and institutions" },
-            { label: "Enterprise & industry", to: "/industries", detail: "Manufacturing, infrastructure and corporate" },
-            { label: "Education & research", to: "/industries", detail: "Universities and research organisations" },
+            { label: "Public sector", to: "/industries/public-sector", detail: "Government, municipalities and institutions" },
+            { label: "Enterprise & industry", to: "/industries/enterprise", detail: "Manufacturing, infrastructure and corporate" },
+            { label: "Education & research", to: "/industries/education", detail: "Universities and research organisations" },
+            { label: "Healthcare", to: "/industries/healthcare", detail: "Healthcare providers and organisations" },
+            { label: "Retail & e-commerce", to: "/industries/retail", detail: "Retailers and digital commerce" },
           ])}
           <Link to="/our-work">Our work</Link>
           <Link to="/insights">Insights</Link>
-          <Link to="/careers">Careers</Link>
+          <Link to="/portal">Portal</Link>
         </nav>
-        <Link className="button button-dark header-cta" to="/contact">
-          Contact us <ArrowUpRight size={16} />
-        </Link>
         <button
           className="mobile-menu-toggle"
           type="button"
@@ -203,11 +201,13 @@ function Header() {
           <Link to="/products">Products</Link>
           {productLinks.map((item) => <Link className="mobile-sub-link" to={item.to} key={item.to}>{item.label}</Link>)}
           <Link to="/industries">Industries</Link>
+          {industryItems.map((item) => <Link className="mobile-sub-link" to={item.path} key={item.path}>{item.title}</Link>)}
           <Link to="/our-work">Our work</Link>
           <Link to="/technology">Technology</Link>
-          <Link to="/insights">News & insights</Link>
+          <Link to="/insights">Insights</Link>
+          <Link to="/partnerships">Partnerships</Link>
           <Link to="/careers">Careers</Link>
-          <Link className="mobile-contact" to="/contact">Contact our team <ArrowRight size={17} /></Link>
+          <Link to="/portal">Portal</Link>
         </nav>
       )}
     </header>
@@ -251,7 +251,7 @@ function Footer() {
         <div className="footer-brand">
           <Logo light />
           <p>Transforming ideas into intelligent solutions for a better future.</p>
-          <span className="footer-location"><Compass size={15} /> Chennai, Tamil Nadu, India</span>
+          <span className="footer-location"><Compass size={15} /> Technology and digital solutions</span>
         </div>
         <div className="footer-column">
           <h3>Explore</h3>
@@ -259,6 +259,8 @@ function Footer() {
           <Link to="/services">Services</Link>
           <Link to="/products">Products</Link>
           <Link to="/industries">Industries</Link>
+          <Link to="/portal">Staff portal</Link>
+          <Link to="/admin">Business dashboard</Link>
         </div>
         <div className="footer-column">
           <h3>Our work</h3>
@@ -364,7 +366,7 @@ function Home() {
             <div className="intro-copy">
               <Eyebrow>About Boston Picks</Eyebrow>
               <h2>Ideas are only valuable<br /><span>when they move forward.</span></h2>
-              <p>Boston Picks is a technology company based in Chennai, working across software, digital services, AI and automation to help organisations turn complex challenges into practical solutions.</p>
+              <p>Boston Picks works across software, digital services, AI and automation to help organisations turn complex challenges into practical solutions.</p>
               <Link to="/about" className="text-link">Get to know us <ArrowRight size={17} /></Link>
             </div>
             <div className="intro-image-wrap">
@@ -513,6 +515,25 @@ function Home() {
           </div>
         </section>
 
+
+        <section className="showcase-section section-pad">
+          <div className="page-width">
+            <div className="offer-heading">
+              <SectionTitle eyebrow="Selected examples" title="See how an idea can take shape." copy="These demonstration concepts show the kinds of work this website can present. Replace them with approved project stories when ready." />
+              <ButtonLink to="/our-work" variant="outline">Explore all work</ButtonLink>
+            </div>
+            <div className="showcase-grid">
+              {portfolioItems.map((item) => (
+                <Link to={item.path} className="showcase-card" key={item.path}>
+                  <div className="showcase-image"><img src={item.image} alt={item.imageAlt} loading="lazy" /><span>{item.status}</span></div>
+                  <div className="showcase-copy"><small>{item.category}</small><h3>{item.title}</h3><p>{item.summary}</p><span className="card-link">View example <ArrowRight size={15} /></span></div>
+                </Link>
+              ))}
+            </div>
+            <p className="showcase-disclaimer">All examples are illustrative placeholders, not claims of completed client work or measured results.</p>
+          </div>
+        </section>
+
         <section className="project-preview section-pad">
           <div className="page-width project-grid">
             <div className="project-copy">
@@ -604,27 +625,15 @@ function Home() {
               <SectionTitle eyebrow="Ideas in motion" title="Perspectives for a changing business landscape." />
               <Link to="/insights" className="text-link">Visit insights <ArrowRight size={17} /></Link>
             </div>
-            <div className="insights-grid">
-              <Link to="/insights" className="insight-card">
-                <ImageFrame src={imageOptions.technology} alt="Digital technology hardware" />
-                <span className="insight-category">SOFTWARE DELIVERY</span>
-                <h3>Why clear requirements are the start of every successful build.</h3>
-                <span className="card-link">Explore this topic <ArrowRight size={15} /></span>
-              </Link>
-              <Link to="/insights" className="insight-card">
-                <ImageFrame src={imageOptions.digital} alt="Business team in a strategy discussion" />
-                <span className="insight-category">DIGITAL TRANSFORMATION</span>
-                <h3>Making digital programmes work better for organisations.</h3>
-                <span className="card-link">Explore this topic <ArrowRight size={15} /></span>
-              </Link>
-              <Link to="/insights" className="insight-card insight-card-text">
-                <div className="insight-quote-mark">“</div>
-                <span className="insight-category">BUSINESS INNOVATION</span>
-                <h3>Good technology starts by listening to the people who use it.</h3>
-                <span className="card-link">Explore our thinking <ArrowRight size={15} /></span>
-              </Link>
+            <div className="showcase-grid">
+              {insightItems.slice(0, 3).map((item) => (
+                <Link to={item.path} className="showcase-card" key={item.path}>
+                  <div className="showcase-image"><img src={item.image} alt={item.imageAlt} loading="lazy" /><span>{item.status}</span></div>
+                  <div className="showcase-copy"><small>{item.category}</small><h3>{item.title}</h3><p>{item.summary}</p><span className="card-link">Read sample article <ArrowRight size={15} /></span></div>
+                </Link>
+              ))}
             </div>
-            <p className="small-note">Editorial topics shown as areas of focus. No company news articles are represented as published.</p>
+            <p className="showcase-disclaimer">Sample editorial drafts are provided as editable starting points. Review and approve before publication.</p>
           </div>
         </section>
 
@@ -720,15 +729,62 @@ function RelatedLinks({ page }: { page: SitePage }) {
   );
 }
 
+function ShowcaseListing({ type }: { type: "work" | "insights" | "industries" }) {
+  const items = type === "work" ? portfolioItems : type === "insights" ? insightItems : industryItems;
+  const title = type === "work" ? "Demonstration project examples" : type === "insights" ? "Editorial starter articles" : "Explore industry capabilities";
+  const copy = type === "work"
+    ? "Use these sample layouts to see how future case studies can be presented. Replace each example with approved project details, images and evidence."
+    : type === "insights" ? "These starter articles demonstrate the editorial structure. Expand and review each draft before publishing."
+    : "Explore how the service portfolio can be considered in different operating contexts. These are capability overviews, not claims of completed sector work.";
+  return (
+    <section className="showcase-section section-pad">
+      <div className="page-width">
+        <SectionTitle eyebrow={type === "work" ? "Portfolio examples" : type === "insights" ? "Insights library" : "Industry capabilities"} title={title} copy={copy} />
+        <div className="showcase-grid">
+          {items.map((item) => (
+            <Link to={item.path} className="showcase-card" key={item.path}>
+              <div className="showcase-image"><img src={item.image} alt={item.imageAlt} loading="lazy" /><span>{item.status}</span></div>
+              <div className="showcase-copy"><small>{item.category}</small><h3>{item.title}</h3><p>{item.summary}</p><span className="card-link">{type === "work" ? "View example" : type === "insights" ? "Read article" : "Explore sector"} <ArrowRight size={15} /></span></div>
+            </Link>
+          ))}
+        </div>
+        <p className="showcase-disclaimer">Placeholder content is clearly labelled and must be replaced or approved before public use.</p>
+      </div>
+    </section>
+  );
+}
+
+function FAQSection() {
+  const faqs = [
+    ["How does a project usually begin?", "We start with a conversation about the organisation, users, goals and constraints. A scope and proposal are prepared once the requirements are understood."],
+    ["How are timelines and costs decided?", "They depend on the confirmed scope, integrations, content, approvals and delivery requirements. We provide estimates after discovery rather than promising a generic timeline."],
+    ["Can services be combined?", "Yes. Software, creative, marketing and automation capabilities can be considered together when they support the same project objective."],
+    ["Do you provide ongoing support?", "Support and maintenance can be included when agreed in the proposal, with responsibilities and response expectations defined in writing."],
+  ];
+  return (
+    <section className="faq-section section-pad">
+      <div className="page-width faq-grid">
+        <div><Eyebrow>Frequently asked questions</Eyebrow><h2>Good questions make better projects.</h2><p>Here are a few practical points to help start a conversation.</p></div>
+        <div className="faq-list">{faqs.map(([question, answer]) => <details key={question}><summary>{question}<ChevronDown size={17} /></summary><p>{answer}</p></details>)}</div>
+      </div>
+    </section>
+  );
+}
+
 function DetailPage({ page }: { page: SitePage }) {
   return (
     <>
       <Seo page={page} />
       <main>
         <PageHero page={page} />
-        <FeatureGrid page={page} />
-        <Applications page={page} />
-        <RelatedLinks page={page} />
+        {page.path === "/our-work" || page.path === "/projects" ? <ShowcaseListing type="work" /> : null}
+        {page.path === "/insights" ? <ShowcaseListing type="insights" /> : null}
+        {page.path === "/industries" ? <ShowcaseListing type="industries" /> : null}
+        {page.path !== "/our-work" && page.path !== "/projects" && page.path !== "/insights" && page.path !== "/industries" ? <FeatureGrid page={page} /> : null}
+        {page.path !== "/our-work" && page.path !== "/projects" && page.path !== "/insights" && page.path !== "/industries" ? <Applications page={page} /> : null}
+        {page.path !== "/our-work" && page.path !== "/projects" && page.path !== "/insights" && page.path !== "/industries" ? <RelatedLinks page={page} /> : null}
+        {page.path !== "/our-work" && page.path !== "/projects" && page.path !== "/insights" && page.path !== "/industries" ? <FAQSection /> : null}
+        {page.note && <section className="sample-note-section"><div className="page-width"><p>{page.note}</p></div></section>}
         <section className="detail-cta">
           <div className="page-width detail-cta-inner">
             <div><Eyebrow>Make it specific to your needs</Eyebrow><h2>Let’s talk about your project.</h2></div>
@@ -812,7 +868,7 @@ function EnquiryForm() {
     setStatus(null);
     setSending(true);
     try {
-      const response = await fetch("/api/contact", {
+      const response = await fetch(API_BASE + "/api/contact", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(form),
@@ -909,27 +965,19 @@ function LeadsAdminPage() {
     return () => robots?.remove();
   }, []);
 
-  function makeAuthorization(value: string) {
-    const bytes = new TextEncoder().encode(value);
-    let binary = "";
-    bytes.forEach((byte) => { binary += String.fromCharCode(byte); });
-    return `Basic ${btoa(binary)}`;
-  }
 
-  async function fetchLeads(token: string, offset = 0, append = false) {
+  async function fetchLeads(offset = 0, append = false) {
     setLoading(true);
     setError("");
     try {
-      const response = await fetch(`/api/admin/leads?limit=50&offset=${offset}`, {
-        headers: { Authorization: token },
-      });
+      const response = await fetch(`${API_BASE}/api/admin/leads?limit=50&offset=${offset}`, { credentials: "include" });
       const payload = await readApiJson<{ message?: string; leads?: Lead[]; total?: number; retentionDays?: number }>(response);
       if (!response.ok) throw new Error(payload.message || "Unable to load enquiries.");
       const nextLeads = payload.leads || [];
       setLeads((current) => append ? [...current, ...nextLeads] : nextLeads);
       setTotal(payload.total || 0);
       setRetentionDays(payload.retentionDays || 180);
-      setAuthorization(token);
+      setAuthorization("session");
       setPassword("");
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : "Unable to load enquiries.");
@@ -940,16 +988,22 @@ function LeadsAdminPage() {
 
   async function login(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const token = makeAuthorization(`${username}:${password}`);
-    await fetchLeads(token);
+    setLoading(true); setError("");
+    try {
+      const response = await fetch(API_BASE + "/api/auth/login", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ username, password }) });
+      const payload = await readApiJson<{ message?: string }>(response);
+      if (!response.ok) throw new Error(payload.message || "Sign-in failed.");
+      await fetchLeads();
+    } catch (reason) { setError(reason instanceof Error ? reason.message : "Sign-in failed."); }
+    finally { setLoading(false); }
   }
 
   async function updateStatus(lead: Lead, status: Lead["status"]) {
     setError("");
     try {
-      const response = await fetch(`/api/admin/leads/${lead.id}`, {
+      const response = await fetch(`${API_BASE}/api/admin/leads/${lead.id}`, {
         method: "PATCH",
-        headers: { Authorization: authorization, "Content-Type": "application/json" },
+        credentials: "include", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status }),
       });
       const payload = await readApiJson<{ message?: string }>(response);
@@ -974,7 +1028,7 @@ function LeadsAdminPage() {
             <button type="submit" className="button button-dark" disabled={loading}>{loading ? "Signing in…" : "Sign in"} <ArrowRight size={16} /></button>
           </form>
           {error && <p className="admin-error" role="alert">{error}</p>}
-          <p className="admin-security-note">Use the password configured in `.env` (minimum 5 characters). Use a longer password for better security, especially in production.</p>
+          <p className="admin-security-note">The administrator account is provisioned from ADMIN_USERNAME and ADMIN_PASSWORD when the database is first initialized. Use a unique password of at least 14 characters.</p>
         </section>
       </main>
     );
@@ -985,13 +1039,13 @@ function LeadsAdminPage() {
       <div className="admin-dashboard">
         <header className="admin-topbar">
           <div><Logo /><span className="admin-label">ENQUIRY DASHBOARD</span></div>
-          <button type="button" className="button button-outline" onClick={() => { setAuthorization(""); setLeads([]); setUsername(""); }}>Sign out</button>
+          <button type="button" className="button button-outline" onClick={async () => { await fetch(API_BASE + "/api/auth/logout", { method: "POST", credentials: "include" }); setAuthorization(""); setLeads([]); setUsername(""); }}>Sign out</button>
         </header>
         <section className="admin-heading">
           <div><Eyebrow>Business enquiries</Eyebrow><h1>Project leads</h1><p>Review and update submissions from your website contact form.</p></div>
           <div className="lead-count"><strong>{total}</strong><span>total enquiries</span></div>
         </section>
-        <div className="admin-notice"><Check size={17} /> Enquiries are stored in the local database and automatically removed after {retentionDays} days.</div>
+        <div className="admin-notice"><Check size={17} /> Enquiries are stored in the shared PostgreSQL database and automatically removed after {retentionDays} days.</div>
         {error && <p className="admin-error" role="alert">{error}</p>}
         {leads.length === 0 && !loading ? (
           <div className="admin-empty"><strong>No enquiries yet</strong><p>New website submissions will appear here.</p></div>
@@ -1021,8 +1075,200 @@ function LeadsAdminPage() {
             ))}
           </div>
         )}
-        {leads.length < total && <button className="button button-outline admin-load-more" type="button" disabled={loading} onClick={() => fetchLeads(authorization, leads.length, true)}>{loading ? "Loading…" : "Load more enquiries"}</button>}
+        {leads.length < total && <button className="button button-outline admin-load-more" type="button" disabled={loading} onClick={() => fetchLeads(leads.length, true)}>{loading ? "Loading…" : "Load more enquiries"}</button>}
       </div>
+    </main>
+  );
+}
+
+
+function StaffActivatePage() {
+  const location = useLocation();
+  const params = new URLSearchParams(location.search);
+  const isReset = params.get("reset") === "1";
+  const [token, setToken] = useState(params.get("token") || "");
+  const [password, setPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [loading, setLoading] = useState(false);
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError("");
+    setNotice("");
+    if (password !== confirm) { setError("The passwords do not match."); return; }
+    setLoading(true);
+    try {
+      const endpoint = isReset ? "/api/auth/reset-password" : "/api/staff/auth/activate";
+      const body = isReset ? { token, newPassword: password } : { token, password };
+      const response = await fetch(API_BASE + endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      const payload = await readApiJson<{ message?: string }>(response);
+      if (!response.ok) throw new Error(payload.message || "Request failed.");
+      setNotice(payload.message || "Password saved. You can now sign in to the Admin Workspace.");
+      setToken("");
+      setPassword("");
+      setConfirm("");
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Unable to complete request.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <main className="portal-access page-width">
+      <section className="admin-login">
+        <div className="admin-logo"><Logo /></div>
+        <Eyebrow>{isReset ? "Password reset" : "Invitation activation"}</Eyebrow>
+        <h1>{isReset ? "Reset your password" : "Activate your employee account"}</h1>
+        <p>{isReset ? "Enter your reset token and choose a new password (14+ characters)." : "Use the invitation token sent by your administrator to activate your Admin Workspace access."}</p>
+        <form className="admin-login-form" onSubmit={submit}>
+          <label>{isReset ? "Reset token" : "Invitation token"}<input required value={token} onChange={(e) => setToken(e.target.value)} /></label>
+          <label>New password<input required type="password" minLength={14} maxLength={200} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} /></label>
+          <label>Confirm password<input required type="password" minLength={14} maxLength={200} autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} /></label>
+          <button className="button button-dark" disabled={loading}>{loading ? "Saving…" : isReset ? "Reset password" : "Activate account"} <ArrowRight size={16} /></button>
+        </form>
+        {error && <p className="admin-error" role="alert">{error}</p>}
+        {notice && <p className="admin-success" role="status">{notice}</p>}
+        <p className="admin-security-note">Already activated? <Link to="/admin" style={{ color: "#e5623e", textDecoration: "underline" }}>Sign in to the Admin Workspace</Link>.</p>
+      </section>
+    </main>
+  );
+}
+
+function PortalAccessPage() {
+  return (
+    <>
+      <Seo />
+      <main className="portal-access page-width">
+        <div className="portal-access-heading"><Eyebrow>Boston Picks</Eyebrow><h1>Choose your workspace.</h1><p>Visitors and customers can access the separate Customer Portal. Authorized employees and administrators sign in to the integrated Admin Workspace.</p></div>
+        <div className="portal-choice-grid">
+          <article className="portal-choice"><span className="portal-choice-icon"><LayoutDashboard size={25} /></span><small>FOR ADMINISTRATORS &amp; AUTHORIZED STAFF</small><h2>Admin Workspace</h2><p>Role-protected dashboard for enquiries, customers, projects, tasks, documents, finance, content, reports and settings.</p><Link className="button button-dark" to="/admin">Open Admin Workspace <ArrowRight size={15}/></Link><span className="portal-coming">Permission-based access</span></article>
+          <article className="portal-choice"><span className="portal-choice-icon"><Compass size={25} /></span><small>FOR INVITED CUSTOMERS</small><h2>Customer Portal</h2><p>Separate customer application for tracking projects, milestones, documents, invoices and support conversations.</p><a className="button button-outline" href={CUSTOMER_PORTAL_URL}>Go to Customer Portal <ArrowUpRight size={15}/></a><span className="portal-coming">Invitation-only · External app</span></article>
+        </div>
+        <p className="portal-security-note">Public self-registration is disabled for both employees and customers. Accounts are created only by authorized administrators.</p>
+      </main>
+    </>
+  );
+}
+
+function BusinessDashboardPage() {
+  const [mode, setMode] = useState<"admin" | "staff" | "forgot">("admin");
+  const [identifier, setIdentifier] = useState("");
+  const [password, setPassword] = useState("");
+  const [user, setUser] = useState<WorkspaceUser | null>(null);
+  const [modules, setModules] = useState<Array<{ id: string; label: string }>>([]);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [loading, setLoading] = useState(false);
+
+  async function restore() {
+    const res = await fetch(API_BASE + "/api/workspace/me", { credentials: "include" });
+    if (res.status === 401) return;
+    const payload = await readApiJson<{ user?: WorkspaceUser; modules?: Array<{ id: string; label: string }>; message?: string }>(res);
+    if (!res.ok || !payload.user) throw new Error(payload.message || "Unable to restore session.");
+    setUser(payload.user);
+    setModules(payload.modules || []);
+  }
+
+  useEffect(() => {
+    restore().catch((reason) => {
+      setError(reason instanceof Error ? reason.message : "Unable to restore workspace session.");
+    });
+  }, []);
+
+  async function signIn(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setLoading(true);
+    setError("");
+    setNotice("");
+    try {
+      if (mode === "forgot") {
+        const res = await fetch(API_BASE + "/api/auth/forgot-password", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email: identifier }),
+        });
+        const payload = await readApiJson<{ message?: string }>(res);
+        setNotice(payload.message || "If an active account matches that email, a reset link has been sent.");
+        setLoading(false);
+        return;
+      }
+      const endpoint = mode === "admin" ? "/api/auth/login" : "/api/staff/auth/login";
+      const body = mode === "admin" ? { username: identifier, password } : { email: identifier, password };
+      const res = await fetch(API_BASE + endpoint, {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      const payload = await readApiJson<{ message?: string }>(res);
+      if (!res.ok) throw new Error(payload.message || "Sign-in failed.");
+      setPassword("");
+      await restore();
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Sign-in failed.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function signOut() {
+    await fetch(API_BASE + (user?.accountType === "staff" ? "/api/staff/auth/logout" : "/api/auth/logout"), {
+      method: "POST",
+      credentials: "include",
+    });
+    setUser(null);
+    setModules([]);
+    setIdentifier("");
+    setPassword("");
+  }
+
+  if (user) {
+    return <UnifiedAdminWorkspace user={user} modules={modules} onSignOut={() => void signOut()} />;
+  }
+
+  return (
+    <main className="admin-shell">
+      <section className="admin-login">
+        <div className="admin-logo"><Logo /></div>
+        <Eyebrow>Protected internal access</Eyebrow>
+        <h1>{mode === "forgot" ? "Reset password" : "Admin Workspace"}</h1>
+        <p>{mode === "forgot" ? "Enter your registered work email to receive a password reset link." : "Sign in with your administrator or authorized employee account. Public registration is disabled."}</p>
+        {mode !== "forgot" && (
+          <div className="ws-login-tabs" role="tablist">
+            <button type="button" className={mode === "admin" ? "active" : ""} onClick={() => { setMode("admin"); setError(""); setNotice(""); }}>Administrator</button>
+            <button type="button" className={mode === "staff" ? "active" : ""} onClick={() => { setMode("staff"); setError(""); setNotice(""); }}>Employee / Staff</button>
+          </div>
+        )}
+        <form className="admin-login-form" onSubmit={signIn}>
+          <label>{mode === "admin" ? "Administrator username" : "Work email"}
+            <input required type={mode === "admin" ? "text" : "email"} autoComplete="username" value={identifier} onChange={(e) => setIdentifier(e.target.value)} />
+          </label>
+          {mode !== "forgot" && (
+            <label>Password
+              <input required type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+            </label>
+          )}
+          <button className="button button-dark" disabled={loading}>
+            {loading ? "Please wait…" : mode === "forgot" ? "Send reset link" : "Open Admin Workspace"} <ArrowRight size={16} />
+          </button>
+        </form>
+        {error && <p className="admin-error" role="alert">{error}</p>}
+        {notice && <p className="admin-success" role="status">{notice}</p>}
+        <p className="admin-security-note">
+          {mode === "forgot" ? (
+            <button type="button" className="ws-link-btn" onClick={() => { setMode("staff"); setNotice(""); setError(""); }}>Back to sign in</button>
+          ) : (
+            <button type="button" className="ws-link-btn" onClick={() => { setMode("forgot"); setNotice(""); setError(""); }}>Forgot employee password?</button>
+          )}
+        </p>
+      </section>
     </main>
   );
 }
@@ -1031,9 +1277,9 @@ function ContactPage() {
   const page: SitePage = {
     path: "/contact",
     navLabel: "Contact us",
-    title: "Contact Boston Picks | Chennai, India",
+    title: "Contact Boston Picks",
     description:
-      "Contact Boston Picks in Chennai for product demonstrations, government projects, corporate partnerships and research collaborations.",
+      "Contact Boston Picks for product demonstrations, government projects, corporate partnerships and research collaborations.",
     eyebrow: "Start a conversation",
     headline: "What technology or business challenge can we help you explore?",
     intro:
@@ -1054,7 +1300,7 @@ function ContactPage() {
               <Eyebrow>Contact Boston Picks</Eyebrow>
               <h1>Let’s talk about<br /><em>what’s possible.</em></h1>
               <p>{page.intro}</p>
-              <div className="contact-location"><span className="location-icon"><Compass size={18} /></span><div><b>Based in Chennai</b><span>Tamil Nadu, India</span></div></div>
+              <div className="contact-location"><span className="location-icon"><Compass size={18} /></span><div><b>Let’s connect</b><span>Serving organisations and partners</span></div></div>
               <p className="contact-privacy">Your details are used only to respond to your enquiry. We don’t publish customer information or share it as a testimonial.</p>
             </div>
             <div className="contact-form-card">
@@ -1087,6 +1333,10 @@ function RoutedPage() {
   const page = pages.find((candidate) => candidate.path === location.pathname);
   if (location.pathname === "/") return <Home />;
   if (location.pathname === "/admin/leads") return <LeadsAdminPage />;
+  if (location.pathname === "/admin") return <BusinessDashboardPage />;
+  if (location.pathname === "/portal") return <PortalAccessPage />;
+  if (location.pathname === "/staff/login") return <BusinessDashboardPage />;
+  if (location.pathname === "/staff/activate") return <StaffActivatePage />;
   if (location.pathname === "/contact") return <ContactPage />;
   if (location.pathname === "/products") return <ProductIndex />;
   if (page) return <DetailPage page={page} />;
@@ -1095,7 +1345,7 @@ function RoutedPage() {
 
 export default function App() {
   const { pathname } = useLocation();
-  const isAdmin = pathname === "/admin/leads";
+  const isAdmin = pathname.startsWith("/admin") || pathname.startsWith("/staff") || pathname === "/portal";
 
   return (
     <>

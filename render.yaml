@@ -1,0 +1,43 @@
+# Shared Boston Picks API and database service.
+services:
+  - type: web
+    name: boston-picks-api
+    runtime: node
+    plan: free
+    region: singapore
+    branch: website/preview-workflow
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /
+    autoDeployTrigger: commit
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: 22.13.0
+      - key: DATABASE_URL
+        sync: false
+      - key: ADMIN_USERNAME
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: FRONTEND_ORIGINS
+        value: https://maheshreddy2103.github.io
+      - key: CUSTOMER_APP_URL
+        value: https://maheshreddy2103.github.io/Boston-customer
+      - key: STAFF_APP_URL
+        value: https://maheshreddy2103.github.io/boston-picks
+      - key: LEAD_RETENTION_DAYS
+        value: 180
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_PORT
+        sync: false
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASS
+        sync: false
+      - key: CONTACT_FROM
+        sync: false
+      - key: CONTACT_TO
+        sync: false

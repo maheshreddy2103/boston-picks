@@ -29,10 +29,10 @@ export const pages: SitePage[] = [
     path: "/about",
     navLabel: "About us",
     title: "About Boston Picks | Technology and Innovation",
-    description: "Learn about Boston Picks, a Chennai technology company delivering software, digital, AI, automation and innovation services.",
+    description: "Learn about Boston Picks and its software, digital, AI, automation and innovation services.",
     eyebrow: "Company profile",
     headline: "Transforming ideas into intelligent solutions.",
-    intro: "Boston Picks is a technology and innovation company based in Chennai, Tamil Nadu. We help organisations plan, build and improve software, digital experiences and intelligent systems.",
+    intro: "Boston Picks is a technology and innovation company. We help organisations plan, build and improve software, digital experiences and intelligent systems.",
     image: team,
     imageAlt: "Professional technology team collaborating",
     features: [
@@ -276,8 +276,8 @@ export const pages: SitePage[] = [
   {
     path: "/careers",
     navLabel: "Careers",
-    title: "Careers at Boston Picks | Chennai",
-    description: "Explore careers and internship opportunities at Boston Picks in Chennai.",
+    title: "Careers at Boston Picks",
+    description: "Explore career and internship opportunities at Boston Picks. Current vacancies are published only when confirmed.",
     eyebrow: "Careers",
     headline: "Bring curiosity to work that moves forward.",
     intro: "We welcome introductions from people interested in software, AI, marketing, design and technology delivery. Current vacancies are published only when they are open.",
@@ -291,6 +291,154 @@ export const pages: SitePage[] = [
     applications: ["Engineering", "Software", "AI", "Marketing", "Creative", "Internships"],
   },
 ];
+
+
+export type ShowcaseItem = {
+  path: string;
+  title: string;
+  category: string;
+  summary: string;
+  image: string;
+  imageAlt: string;
+  status: string;
+};
+
+export const portfolioItems: ShowcaseItem[] = [
+  {
+    path: "/our-work/sample-corporate-website",
+    title: "Corporate website experience",
+    category: "Web & software",
+    summary: "An illustrative example of a clear, responsive corporate website with service discovery and enquiry journeys.",
+    image: office,
+    imageAlt: "Illustrative modern workspace for a corporate website concept",
+    status: "DEMO CONCEPT",
+  },
+  {
+    path: "/our-work/sample-scrapify-platform",
+    title: "Digital waste coordination platform",
+    category: "Digital product",
+    summary: "An illustrative product story showing how listings, discovery and recovery coordination could work together.",
+    image: recycle,
+    imageAlt: "Illustrative sorted recyclable materials",
+    status: "PRODUCT CONCEPT",
+  },
+  {
+    path: "/our-work/sample-awareness-campaign",
+    title: "Public awareness campaign",
+    category: "Creative & digital",
+    summary: "A sample campaign framework combining clear messaging, visual assets and digital distribution planning.",
+    image: digital,
+    imageAlt: "Illustrative team planning a communication campaign",
+    status: "DEMO CONCEPT",
+  },
+];
+
+export const insightItems: ShowcaseItem[] = [
+  {
+    path: "/insights/website-project-planning",
+    title: "A practical checklist before starting a website project",
+    category: "Web & software",
+    summary: "Clarify users, content, functionality, ownership and success criteria before development begins.",
+    image: technology,
+    imageAlt: "Technology hardware representing website planning",
+    status: "SAMPLE ARTICLE",
+  },
+  {
+    path: "/insights/seo-foundations",
+    title: "SEO foundations every business website should get right",
+    category: "Digital growth",
+    summary: "Build a strong foundation with useful pages, crawlable structure, fast experiences and clear measurement.",
+    image: digital,
+    imageAlt: "Team reviewing digital marketing strategy",
+    status: "SAMPLE ARTICLE",
+  },
+  {
+    path: "/insights/ai-workflow-automation",
+    title: "Where AI workflow automation can help a business",
+    category: "AI & automation",
+    summary: "Start with repetitive, well-defined tasks and keep human review where decisions carry risk.",
+    image: technology,
+    imageAlt: "Digital technology close-up",
+    status: "SAMPLE ARTICLE",
+  },
+  {
+    path: "/insights/digital-campaign-measurement",
+    title: "Measure digital campaigns beyond clicks",
+    category: "Analytics",
+    summary: "Connect campaign activity to qualified enquiries, conversion quality and business outcomes.",
+    image: team,
+    imageAlt: "People collaborating on a business campaign",
+    status: "SAMPLE ARTICLE",
+  },
+];
+
+export const industryItems: ShowcaseItem[] = [
+  { path: "/industries/public-sector", title: "Government & public sector", category: "Public sector", summary: "Digital services and information experiences for public bodies, municipalities and institutions.", image: office, imageAlt: "Illustrative public sector office environment", status: "CAPABILITY OVERVIEW" },
+  { path: "/industries/enterprise", title: "Enterprise & manufacturing", category: "Enterprise", summary: "Software, workflow and digital communication ideas for enterprise and industrial organisations.", image: technology, imageAlt: "Illustrative industrial technology", status: "CAPABILITY OVERVIEW" },
+  { path: "/industries/education", title: "Education & research", category: "Education", summary: "Digital platforms and communication experiences for learning and research organisations.", image: team, imageAlt: "Illustrative collaborative learning environment", status: "CAPABILITY OVERVIEW" },
+  { path: "/industries/healthcare", title: "Healthcare", category: "Healthcare", summary: "Accessible information, digital workflows and responsible technology concepts for healthcare organisations.", image: digital, imageAlt: "Illustrative digital planning workspace", status: "CAPABILITY OVERVIEW" },
+  { path: "/industries/retail", title: "Retail & e-commerce", category: "Retail", summary: "Customer-facing digital experiences, e-commerce journeys and marketing systems for retail businesses.", image: office, imageAlt: "Illustrative customer-focused workspace", status: "CAPABILITY OVERVIEW" },
+];
+
+const showcasePages: SitePage[] = [
+  ...portfolioItems.map((item) => ({
+    path: item.path,
+    navLabel: item.title,
+    title: `${item.title} | Boston Picks — Demonstration`,
+    description: item.summary,
+    eyebrow: `Illustrative example · ${item.category}`,
+    headline: item.title,
+    intro: item.summary,
+    image: item.image,
+    imageAlt: item.imageAlt,
+    features: [
+      { title: "The challenge", description: "A sample project brief describing the audience, context and problem to solve. Replace this with approved project facts." },
+      { title: "The approach", description: "A demonstration of how discovery, planning, design and implementation could be structured." },
+      { title: "The deliverables", description: "Example deliverables are shown for layout planning only. Replace them with the actual approved scope." },
+      { title: "Evidence & outcomes", description: "No client, deployment, performance result or business outcome is claimed on this sample page." },
+    ],
+    applications: ["Discovery", "Planning", "Design", "Implementation", "Review"],
+    note: "DEMONSTRATION CONTENT — this is a replaceable sample, not a claim of completed client work. Update or remove it before presenting the website as a verified portfolio.",
+  })),
+  ...industryItems.map((item) => ({
+    path: item.path,
+    navLabel: item.title,
+    title: `${item.title} | Boston Picks`,
+    description: item.summary,
+    eyebrow: `Industry capability · ${item.category}`,
+    headline: item.title,
+    intro: item.summary,
+    image: item.image,
+    imageAlt: item.imageAlt,
+    features: [
+      { title: "Understand the context", description: "Map the audience, operational requirements, accessibility needs and relevant constraints." },
+      { title: "Select the right capability", description: "Explore suitable software, digital communication, creative or automation options based on the actual brief." },
+      { title: "Plan responsible delivery", description: "Confirm scope, data handling, security, approvals and support requirements before implementation." },
+    ],
+    applications: ["Digital platforms", "Web and software", "Content and communication", "Workflow improvement"],
+    note: "Capability overview only. This page does not claim a specific client engagement, sector accreditation or completed deployment.",
+  })),
+  ...insightItems.map((item) => ({
+    path: item.path,
+    navLabel: item.title,
+    title: `${item.title} | Boston Picks`,
+    description: item.summary,
+    eyebrow: `Sample editorial draft · ${item.category}`,
+    headline: item.title,
+    intro: item.summary,
+    image: item.image,
+    imageAlt: item.imageAlt,
+    features: [
+      { title: "Start with the objective", description: "Define the audience, the problem to solve and what a useful outcome would look like." },
+      { title: "Build a practical plan", description: "Break the work into manageable steps, assign ownership and confirm the resources required." },
+      { title: "Review and improve", description: "Use relevant evidence and feedback to improve the next iteration rather than relying on assumptions." },
+    ],
+    applications: ["Planning", "Execution", "Measurement", "Continuous improvement"],
+    note: "SAMPLE ARTICLE — editorial starter content for the website. Review, expand and approve before publication.",
+  })),
+];
+
+pages.push(...showcasePages);
 
 export const productLinks = [
   { label: "Scrapify.ai", to: "/products/scrapify-ai", detail: "Digital waste management" },
